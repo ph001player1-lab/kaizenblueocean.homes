@@ -53,26 +53,37 @@ def card(key, lang, site, single=False):
       <a href="{escape(share)}">{pick("Поделиться", "Share")}</a></div></article>'''
 
 
+def price_faq(lang):
+    if lang == 'ru':
+        question = 'Почему стоимость от 0 до 25 000 бат?'
+        answer = 'Вы сами выбираете сумму по своему желанию и возможностям. Можно прийти бесплатно. Если хотите поддержать лекцию, внесите любую сумму до 25 000 бат.'
+    else:
+        question = 'Why does the price range from 0 to 25,000 THB?'
+        answer = 'You choose what to pay based on your budget and preference. You are welcome to attend for free. If you would like to support the lecture, you can contribute any amount up to 25,000 THB.'
+    return f'<details><summary>{question}</summary><p>{answer}</p></details>'
+
+
 def main_section(lang, site):
     ru = lang == 'ru'
     pick = lambda r, e: r if ru else e
     cards = ''.join(card(key, lang, site) for key in PROGRAM if key != 'intro')
     return f'''<section class="lesson-hero"><div class="lesson-wrap">
-      <div class="lesson-opening"><p>{pick("Открытые занятия для взрослых", "Open lessons for adults")}</p>
+      <div class="lesson-opening"><p>{pick("Открытые лекции для взрослых", "Open lectures for adults")}</p>
       <h1>{pick("Уроки любви", "Lessons in love")}</h1>
       <h2>{pick("Для тех, кто прогулял их в школе.", "For those who missed them at school.")}</h2>
-      <p>{pick("В школе были химия, физика и литература. А где были уроки любви? На каждой встрече берём один вопрос об отношениях, изучаем исследования и пробуем идеи на практике.", "We had chemistry, physics and literature. Where were the lessons in love? At each meeting we explore one relationship question, look at the research and try the ideas in practice.")}</p>
-      <p><b>{pick("Пхукет или онлайн · 90 минут", "Phuket or online · 90 minutes")}</b><br>{pick("Участие от 0 до 25 000 бат", "Participation from 0 to 25,000 THB")}</p>
+      <p>{pick("В школе были химия, физика и литература. А где были уроки любви? На лекциях разбираем теории о любви и обсуждаем, как они помогают понять отношения.", "We had chemistry, physics and literature. Where were the lessons in love? In these lectures we explore theories of love and discuss how they help us understand relationships.")}</p>
+      <p><b>{pick("Пхукет или онлайн · 90 минут", "Phuket or online · 90 minutes")}</b><br>{pick("Взнос по желанию · от 0 до 25 000 бат", "Optional contribution · 0–25,000 THB")}</p>
       <a href="#lesson-program">{pick("Выбрать тему", "Explore the subjects")}</a> · <a href="#love-book">{pick("Выбрать книгу", "Choose a book")}</a></div>
       {card('intro', lang, site)}</div></section>
       <section class="sec lesson-paper" id="lesson-program"><div class="sec__in">
       <h2>{pick("На какой урок вы бы пришли?", "Which lesson would you come to?")}</h2>
       <p class="sec__lead">{pick("Можно начать с любой темы. Выберите урок, затем в Telegram отметьте Пхукет, онлайн или оба варианта. Когда один формат подойдёт десяти людям, преподаватель назначит встречу. Бот пришлёт вам приглашение.", "Start with any subject. Choose a lesson, then select Phuket, online or either in Telegram. When ten people can attend in one format, the teacher sets a date and the bot sends you the invitation.")}</p>
       <div class="lesson-grid">{cards}</div></div></section>
-      <section class="sec"><div class="sec__in"><h2>{pick("Как проходит урок", "Inside a lesson")}</h2>
-      <p>{pick("30 минут на теорию и исследования, 20 на вопросы, 30 на практику и 10 на итоги и домашнее задание по желанию.", "30 minutes for research and theory, 20 for questions, 30 for practice and 10 for reflection and optional homework.")}</p>
-      <p class="sec__lead">{pick("Вы сами решаете, участвовать ли в упражнении и чем делиться. Различаем результаты исследований, гипотезы и авторские идеи. Книга Николая Буленкова пригодится тем, кто хочет подробнее разобраться в инженерном подходе к отношениям.", "You choose which exercises to try and what to share. We distinguish research findings, hypotheses and the author’s ideas. Nikolay Bulenkov’s book explores the engineering approach in more depth.")}</p></div></section>
+      <section class="sec"><div class="sec__in"><h2>{pick("Как проходит лекция", "What to expect at a lecture")}</h2>
+      <p>{pick("Основное время посвящаем теории. В зависимости от темы можем разобрать примеры или предложить практическое упражнение. Можно просто слушать. Практика и домашние задания — по желанию.", "The focus is on theory. Depending on the topic, we may work through examples or offer a practical exercise. You are welcome to just listen. Exercises and homework are optional.")}</p>
+      <p class="sec__lead">{pick("Вы сами решаете, чем делиться. Различаем результаты исследований, гипотезы и авторские идеи. Книга Николая Буленкова пригодится тем, кто хочет подробнее разобраться в инженерном подходе к отношениям.", "You choose what to share. We distinguish research findings, hypotheses and the author’s ideas. Nikolay Bulenkov’s book explores the engineering approach in more depth.")}</p></div></section>
       <section class="sec sec--flush"><div class="sec__in"><h2>{pick("Вопросы об участии", "Questions about joining")}</h2>
+      {price_faq(lang)}
       <details><summary>{pick("Нужно ли читать книгу заранее?", "Do I need to read the book first?")}</summary><p>{pick("Можно прийти без подготовки и выбрать любой урок. Обе книги можно скачать ниже.", "Come without preparation and choose any lesson. Both books are free to download below.")}</p></details>
       <details><summary>{pick("Как изменить заявку?", "How do I change my registration?")}</summary><p>{pick("Откройте тот же урок в боте и выберите другой формат или отзовите заявку.", "Open the same lesson in the bot to change your format or withdraw.")}</p></details>
       <a href="https://t.me/{escape(CONTACT['organizer'])}">{pick("Задать свой вопрос Николаю", "Ask Nikolay a question")}</a></div></section>
@@ -94,5 +105,6 @@ def invitation(key, lang, site):
 <meta property="og:image" content="{site}/assets/lessons/posters/{key}-{lang}.png"><meta property="og:url" content="{url}"><meta property="og:type" content="website">
 <link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/styles.css"></head>
 <body><main class="lesson-hero lesson-invite"><div class="lesson-wrap"><nav><a href="{base}">← {"Все уроки любви" if ru else "All lessons in love"}</a> · <a href="{other}">{"EN" if ru else "RU"}</a></nav>
-<p>{"Открытый урок для взрослых · 90 минут · Пхукет или онлайн · от 0 до 25 000 бат" if ru else "Open lesson for adults · 90 minutes · Phuket or online · 0–25,000 THB"}</p>
-{card(key, lang, site, True)}</div></main><script type="module" src="/lessons.js"></script></body></html>'''
+<p>{"Открытая лекция для взрослых · 90 минут · Пхукет или онлайн · взнос по желанию от 0 до 25 000 бат" if ru else "Open lecture for adults · 90 minutes · Phuket or online · optional contribution of 0–25,000 THB"}</p>
+{card(key, lang, site, True)}
+{price_faq(lang)}</div></main><script type="module" src="/lessons.js"></script></body></html>'''
