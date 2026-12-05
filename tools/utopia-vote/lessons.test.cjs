@@ -18,7 +18,7 @@ test('compatible quorum, retries, withdrawal and owner announcements', () => {
   };
   const ctx = vm.createContext({PropertiesService:{getScriptProperties:()=>props},
     Utilities:{formatDate:()=> '12:00'}, console});
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'Lessons.gs'),'utf8'),ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'Code.gs'),'utf8'),ctx);
   ctx.lessonSend = (id,text) => { messages.push({id,text}); return true; };
   const names = JSON.parse(data.lessonProgram);
   const act = (id, choice, key='intro') => ctx.handleLessonUpdate({callback_query:{
