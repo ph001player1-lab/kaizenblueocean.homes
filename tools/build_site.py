@@ -15,6 +15,7 @@ src/index.html — один файл на все страницы и оба яз
 
 Запуск:  python3 tools/build_site.py      (нужен только Python 3.9+)
 """
+import love_lessons
 import hashlib
 import html
 import json
@@ -51,9 +52,8 @@ META = {
     ('en', 'money'): ('Money: red ocean or blue? — Kaizen Blue Ocean',
                       'In most markets everyone fights for the same customers. Learn to create new demand instead: '
                       'Market Game is a team business game where players find the blue ocean themselves.'),
-    ('en', 'love'): ('Love: “The Flow of Love”, a free book — Kaizen Blue Ocean',
-                     'An engineer’s book about what happens between two people: what contact is made of, how to check '
-                     'whether it is matched, and how matched actions add up to a flow of love. Free PDF, open for comments.'),
+    ('en', 'love'): ('Open lessons in love — Kaizen Blue Ocean',
+                     'Explore relationships in Phuket or online. Choose a subject, join a group or download The Flow of Love.'),
     ('en', 'time'): ('Time machine: what time do you live in? — Kaizen Blue Ocean',
                      'Everyone shares one calendar, but not one way of life: 671 million people live without electricity, '
                      'while 935 million already use AI. A world map on open data, from the Middle Ages to 6G, AGI, robots '
@@ -67,10 +67,8 @@ META = {
     ('ru', 'money'): ('Деньги: красный океан или голубой? — Kaizen Blue Ocean',
                       'На большинстве рынков все дерутся за одних и тех же клиентов. Научитесь создавать новый спрос: '
                       'Market Game — командная бизнес-игра, в которой игроки сами находят голубой океан.'),
-    ('ru', 'love'): ('Любовь: книга «Поток любви» бесплатно — Kaizen Blue Ocean',
-                     'Книга инженера о том, что происходит между двумя людьми: из чего устроен контакт, как проверить, '
-                     'согласован ли он, и как из согласованных действий складывается поток любви. PDF бесплатно, '
-                     'комментарии открыты.'),
+    ('ru', 'love'): ('Открытые уроки любви — Kaizen Blue Ocean',
+                     'Выберите тему открытого урока на Пхукете или онлайн и скачайте книгу «Поток любви».'),
     ('ru', 'time'): ('Машина времени: в каком времени вы живёте? — Kaizen Blue Ocean',
                      'Календарь у всех один, а быт разный: 671 млн человек живут без электричества, а 935 млн уже '
                      'пользуются ИИ. Карта мира на открытых данных: от Средних веков до 6G, AGI, роботов и базового дохода.'),
@@ -297,6 +295,9 @@ def render(source, lang, page):
                 tok = set_attr(tok, 'data-page', 'home' if page == '404' else page)
         out.append(tok)
     doc = ''.join(out)
+    if page == 'love':
+        doc = re.sub(r'<!-- love:lessons -->.*?<!-- /love:lessons -->',
+                     lambda _: love_lessons.main_section(lang, SITE), doc, count=1, flags=re.S)
     if page == 'utopia':
         doc = fill_countries(doc, lang)
     if page == '404':
@@ -360,6 +361,9 @@ def sitemap():
                 rows.append(f'    <xhtml:link rel="alternate" hreflang="{alt}" href="{SITE + url(alt, page)}"/>')
             rows.append(f'    <xhtml:link rel="alternate" hreflang="x-default" href="{SITE + url("en", page)}"/>')
             rows.append('  </url>')
+    for lang in LANGS:
+        for key in love_lessons.PROGRAM:
+            rows.append(f"  <url><loc>{SITE}{url(lang, 'love')}{key}/</loc></url>")
     rows.append('</urlset>')
     return '\n'.join(rows) + '\n'
 
@@ -378,7 +382,7 @@ not the maximum. The site is in English (default) and Russian.
 
 - [Home]({SITE}/): the planet that heals when both directions are switched on
 - [Money]({SITE}/money/): red ocean or blue; Market Game, a team business game; schedule and sign-up at marketgame.club
-- [Love]({SITE}/love/): the book “The Flow of Love: An Owner's Manual”, free PDF, open for comments
+- [Love]({SITE}/love/): open lessons for adults in Phuket or online and the book “The Flow of Love: An Owner's Manual”, free PDF, open for comments
 - [Time]({SITE}/time/): a time machine on open data: which era people live in, from the Middle Ages to AI,
   and what lies ahead (6G, AGI, robots, basic income)
 - [Utopia]({SITE}/utopia/): a vote, like a petition, for a place that does not exist yet: robots and AI do the
@@ -417,9 +421,14 @@ def main():
             path = OUT / url(lang, page).lstrip('/') / 'index.html'
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(render(source, lang, page), encoding='utf-8')
+    for lang in LANGS:
+        for key in love_lessons.PROGRAM:
+            path = OUT / url(lang, 'love').strip('/') / key / 'index.html'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(love_lessons.invitation(key, lang, SITE), encoding='utf-8')
     (OUT / '404.html').write_text(render(source, 'en', '404'), encoding='utf-8')
 
-    for name in ('styles.css', 'app.js', 'planet.js', 'atlas.js', 'utopia.js'):
+    for name in ('styles.css', 'app.js', 'planet.js', 'atlas.js', 'utopia.js', 'lessons.js'):
         shutil.copy2(SRC / name, OUT / name)
     shutil.copytree(SRC / 'vendor', OUT / 'vendor')
     shutil.copytree(SRC / 'assets', OUT / 'assets')

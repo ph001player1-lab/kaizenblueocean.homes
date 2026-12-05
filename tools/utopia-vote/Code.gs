@@ -73,6 +73,7 @@ function doPost(e) {
 
 // ── таблица → сайт: счётчик и список ────────────────
 function doGet(e) {
+  if (e && e.parameter && e.parameter.lessons === '1') return json(publicLessons());
   if (!e || !e.parameter || !e.parameter.stats) return json({ ok: true });
   return json(Object.assign({ ok: true }, stats()));
 }
@@ -140,6 +141,11 @@ function setup() {
   const props = PropertiesService.getScriptProperties();
   const token = props.getProperty('TELEGRAM_TOKEN');
   if (!token) throw new Error('Добавьте свойство TELEGRAM_TOKEN: Настройки проекта → Свойства скрипта.');
+  const owner = props.getProperty('OWNER_CHAT_ID');
+  if (owner) {
+    send(token, owner, 'Готово: сюда будут приходить голоса за Утопию.');
+    return;
+  }
   const res = JSON.parse(UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/getUpdates`, { muteHttpExceptions: true }).getContentText());
   const updates = (res.result || []).filter((u) => u.message && u.message.chat && u.message.chat.type === 'private');
   if (!updates.length) throw new Error('Бот пока не получил ни одного сообщения. Напишите ему /start в Telegram и запустите setup ещё раз.');

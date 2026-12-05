@@ -1,0 +1,132 @@
+{
+  "intro": {
+    "ru": [
+      "Вводный урок",
+      "Что мы имеем в виду, когда говорим «любовь»? Разберём один случай и посмотрим на него глазами нескольких наук."
+    ],
+    "en": [
+      "Introductory lesson",
+      "What do we mean by love? Explore one encounter through the lenses of several disciplines."
+    ]
+  },
+  "chemistry": {
+    "ru": [
+      "Химия любви",
+      "Почему влюблённость и привязанность ощущаются по-разному? Разберём роль гормонов и нейромедиаторов."
+    ],
+    "en": [
+      "Chemistry of love",
+      "Why do attraction and attachment feel different? Explore hormones and neurotransmitters."
+    ]
+  },
+  "biology": {
+    "ru": [
+      "Биология любви",
+      "Как биология влияет на влечение и выбор партнёра?"
+    ],
+    "en": [
+      "Biology of love",
+      "How does biology shape attraction and partner choice?"
+    ]
+  },
+  "math": {
+    "ru": [
+      "Математика любви",
+      "Что можно узнать о совместимости из чисел и где пределы такого прогноза?"
+    ],
+    "en": [
+      "Mathematics of love",
+      "What can numbers tell us about compatibility, and where does prediction fall short?"
+    ]
+  },
+  "physics": {
+    "ru": [
+      "Физика любви",
+      "Как двое находят комфортную дистанцию, когда одному нужно больше близости?"
+    ],
+    "en": [
+      "Physics of love",
+      "How do two people find a comfortable distance when one wants more closeness?"
+    ]
+  },
+  "economics": {
+    "ru": [
+      "Экономика любви",
+      "Когда помощь превращается в зависимость? Разберём обмен ресурсами в паре."
+    ],
+    "en": [
+      "Economics of love",
+      "When does support become dependence? Explore how couples share resources."
+    ]
+  },
+  "geography": {
+    "ru": [
+      "География любви",
+      "Какие правила отношений кажутся естественными дома и совсем другими в другой культуре?"
+    ],
+    "en": [
+      "Geography of love",
+      "Which relationship customs feel obvious at home and surprising in another culture?"
+    ]
+  },
+  "history": {
+    "ru": [
+      "История любви",
+      "Всегда ли люди вступали в брак по любви? Посмотрим, как менялись семья и партнёрство."
+    ],
+    "en": [
+      "History of love",
+      "Have people always married for love? Trace how family and partnership have changed."
+    ]
+  },
+  "literature": {
+    "ru": [
+      "Литература любви",
+      "Какие сценарии отношений мы берём из книг и кино? Проверим один на жизненном примере."
+    ],
+    "en": [
+      "Literature of love",
+      "Which relationship scripts do we borrow from novels and films? Try one against everyday life."
+    ]
+  },
+  "computing": {
+    "ru": [
+      "Информатика любви",
+      "Как алгоритмы знакомств и ИИ влияют на то, с кем мы встречаемся и как разговариваем?"
+    ],
+    "en": [
+      "Computing and love",
+      "How do dating algorithms and AI influence whom we meet and how we talk?"
+    ]
+  },
+  "engineering": {
+    "ru": [
+      "Инженерия любви",
+      "Как понять, что оба хотят одного и того же? Исследуем авторский протокол DCL на примере из книги."
+    ],
+    "en": [
+      "Engineering of love",
+      "How can two people check that they want the same thing? Explore the author’s DCL protocol through a case from the book."
+    ]
+  },
+  "ethics": {
+    "ru": [
+      "Этика любви",
+      "Как отказаться от того, на что раньше согласился? Обсудим добровольность и личные границы."
+    ],
+    "en": [
+      "Ethics of love",
+      "How can you withdraw consent to something you once agreed to? Discuss choice and boundaries."
+    ]
+  },
+  "practice": {
+    "ru": [
+      "Практикум",
+      "Как выразить желание, услышать ответ и договориться? Пробуем на добровольных упражнениях."
+    ],
+    "en": [
+      "Practice workshop",
+      "How do you express a wish, hear the answer and negotiate? Try an optional exercise."
+    ]
+  }
+}
