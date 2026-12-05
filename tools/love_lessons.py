@@ -63,7 +63,7 @@ def main_section(lang, site):
       <h2>{pick("Для тех, кто прогулял их в школе.", "For those who missed them at school.")}</h2>
       <p>{pick("В школе были химия, физика и литература. А где были уроки любви? На каждой встрече берём один вопрос об отношениях, изучаем исследования и пробуем идеи на практике.", "We had chemistry, physics and literature. Where were the lessons in love? At each meeting we explore one relationship question, look at the research and try the ideas in practice.")}</p>
       <p><b>{pick("Пхукет или онлайн · 90 минут", "Phuket or online · 90 minutes")}</b><br>{pick("Участие от 0 до 25 000 бат", "Participation from 0 to 25,000 THB")}</p>
-      <a href="#lesson-program">{pick("Выбрать тему", "Explore the subjects")}</a> · <a href="#love-book">{pick("Скачать книгу", "Download the book")}</a></div>
+      <a href="#lesson-program">{pick("Выбрать тему", "Explore the subjects")}</a> · <a href="#love-book">{pick("Выбрать книгу", "Choose a book")}</a></div>
       {card('intro', lang, site)}</div></section>
       <section class="sec lesson-paper" id="lesson-program"><div class="sec__in">
       <h2>{pick("На какой урок вы бы пришли?", "Which lesson would you come to?")}</h2>
@@ -73,7 +73,7 @@ def main_section(lang, site):
       <p>{pick("30 минут на теорию и исследования, 20 на вопросы, 30 на практику и 10 на итоги и домашнее задание по желанию.", "30 minutes for research and theory, 20 for questions, 30 for practice and 10 for reflection and optional homework.")}</p>
       <p class="sec__lead">{pick("Вы сами решаете, участвовать ли в упражнении и чем делиться. Различаем результаты исследований, гипотезы и авторские идеи. Книга Николая Буленкова пригодится тем, кто хочет подробнее разобраться в инженерном подходе к отношениям.", "You choose which exercises to try and what to share. We distinguish research findings, hypotheses and the author’s ideas. Nikolay Bulenkov’s book explores the engineering approach in more depth.")}</p></div></section>
       <section class="sec sec--flush"><div class="sec__in"><h2>{pick("Вопросы об участии", "Questions about joining")}</h2>
-      <details><summary>{pick("Нужно ли читать книгу заранее?", "Do I need to read the book first?")}</summary><p>{pick("Можно прийти без подготовки и выбрать любой урок. Книга доступна для свободного скачивания ниже.", "Come without preparation and choose any lesson. You can download the book freely below.")}</p></details>
+      <details><summary>{pick("Нужно ли читать книгу заранее?", "Do I need to read the book first?")}</summary><p>{pick("Можно прийти без подготовки и выбрать любой урок. Обе книги можно скачать ниже.", "Come without preparation and choose any lesson. Both books are free to download below.")}</p></details>
       <details><summary>{pick("Как изменить заявку?", "How do I change my registration?")}</summary><p>{pick("Откройте тот же урок в боте и выберите другой формат или отзовите заявку.", "Open the same lesson in the bot to change your format or withdraw.")}</p></details>
       <a href="https://t.me/{escape(CONTACT['organizer'])}">{pick("Задать свой вопрос Николаю", "Ask Nikolay a question")}</a></div></section>
       <script type="module" src="/lessons.js"></script>'''

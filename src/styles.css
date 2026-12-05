@@ -376,12 +376,10 @@ h1, h2, h3 { text-wrap: balance; }
 .author p { max-width: 62ch; }
 @media (max-width: 560px) { .author { grid-template-columns: minmax(0, 1fr); } .author img { width: 160px; height: 192px; } }
 
-.safety {
-  padding: 18px 20px; border: 1px solid rgba(200, 55, 42, 0.35); background: #fdf3f1; border-radius: 12px; font-size: 15px;
-}
-.sec .safety { color: var(--ink); }
-.safety a { color: var(--fever); font-weight: 600; }
-
+.book-choice { display: grid; gap: 10px; }
+.book-choice + .book-choice { padding-top: 18px; border-top: 1px solid var(--line); }
+.book-choice h3, .book-choice p { margin: 0; }
+#love-book { scroll-margin-top: 4rem; }
 .cta-band { padding: clamp(48px, 7vw, 88px) var(--gutter); text-align: left; }
 .cta-band--money { background: var(--ink); color: var(--white); }
 .cta-band--love { background: #16301f; color: var(--white); }

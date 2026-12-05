@@ -36,11 +36,13 @@ LOCALE = {'en': 'en_US', 'ru': 'ru_RU'}
 
 RAW = 'https://raw.githubusercontent.com/ph001player1-lab/kaizenblueocean.homes/claude/zealous-dirac-yrij3p/materials/'
 BOOKS = {  # ссылка в исходнике → файл в materials/ → адрес на сайте
+    RAW + 'vremya-po-lyubvi.pdf': ('vremya-po-lyubvi.pdf', '/files/vremya-po-lyubvi.pdf'),
     RAW + 'potok-lyubvi.pdf': ('potok-lyubvi.pdf', '/files/potok-lyubvi.pdf'),
     RAW + 'the-flow-of-love.pdf': ('the-flow-of-love.pdf', '/files/the-flow-of-love.pdf'),
 }
 
 DOWNLOAD_NAMES = {
+    '/files/vremya-po-lyubvi.pdf': 'Время по любви — повесть.pdf',
     '/files/potok-lyubvi.pdf': 'Поток любви — Н. В. Буленков.pdf',
     '/files/the-flow-of-love.pdf': 'The Flow of Love — N. V. Bulenkov.pdf',
 }
@@ -53,7 +55,7 @@ META = {
                       'In most markets everyone fights for the same customers. Learn to create new demand instead: '
                       'Market Game is a team business game where players find the blue ocean themselves.'),
     ('en', 'love'): ('Open lessons in love — Kaizen Blue Ocean',
-                     'Explore relationships in Phuket or online. Choose a subject, join a group or download The Flow of Love.'),
+                     'Explore relationships in Phuket or online. Choose a lesson or download one of two books about relationships: a practical guide and a Russian-language novella.'),
     ('en', 'time'): ('Time machine: what time do you live in? — Kaizen Blue Ocean',
                      'Everyone shares one calendar, but not one way of life: 671 million people live without electricity, '
                      'while 935 million already use AI. A world map on open data, from the Middle Ages to 6G, AGI, robots '
@@ -68,7 +70,7 @@ META = {
                       'На большинстве рынков все дерутся за одних и тех же клиентов. Научитесь создавать новый спрос: '
                       'Market Game — командная бизнес-игра, в которой игроки сами находят голубой океан.'),
     ('ru', 'love'): ('Открытые уроки любви — Kaizen Blue Ocean',
-                     'Выберите тему открытого урока на Пхукете или онлайн и скачайте книгу «Поток любви».'),
+                     'Выберите тему открытого урока на Пхукете или онлайн и скачайте «Поток любви» или повесть «Время по любви».'),
     ('ru', 'time'): ('Машина времени: в каком времени вы живёте? — Kaizen Blue Ocean',
                      'Календарь у всех один, а быт разный: 671 млн человек живут без электричества, а 935 млн уже '
                      'пользуются ИИ. Карта мира на открытых данных: от Средних веков до 6G, AGI, роботов и базового дохода.'),
@@ -196,7 +198,10 @@ def structured(lang, page):
                  'author': author, 'inLanguage': lang, 'bookFormat': 'https://schema.org/EBook',
                  'numberOfPages': 95 if en else 89, 'isAccessibleForFree': True,
                  'url': SITE + ('/files/the-flow-of-love.pdf' if en else '/files/potok-lyubvi.pdf'),
-                 'image': SITE + ('/assets/img/book-en.webp' if en else '/assets/img/book.webp')}]
+                 'image': SITE + ('/assets/img/book-en.webp' if en else '/assets/img/book.webp')},
+                {'@context': 'https://schema.org', '@type': 'Book', 'name': 'Время по любви',
+                 'genre': 'Повесть', 'inLanguage': 'ru', 'numberOfPages': 35, 'isAccessibleForFree': True,
+                 'bookFormat': 'https://schema.org/EBook', 'url': SITE + '/files/vremya-po-lyubvi.pdf'}]
     if page == 'time':
         en = lang == 'en'
         return [{'@context': 'https://schema.org', '@type': 'Dataset',
@@ -382,7 +387,7 @@ not the maximum. The site is in English (default) and Russian.
 
 - [Home]({SITE}/): the planet that heals when both directions are switched on
 - [Money]({SITE}/money/): red ocean or blue; Market Game, a team business game; schedule and sign-up at marketgame.club
-- [Love]({SITE}/love/): open lessons for adults in Phuket or online and the book “The Flow of Love: An Owner's Manual”, free PDF, open for comments
+- [Love]({SITE}/love/): open lessons for adults in Phuket or online and two free books on relationships, nonfiction and fiction
 - [Time]({SITE}/time/): a time machine on open data: which era people live in, from the Middle Ages to AI,
   and what lies ahead (6G, AGI, robots, basic income)
 - [Utopia]({SITE}/utopia/): a vote, like a petition, for a place that does not exist yet: robots and AI do the
@@ -398,6 +403,7 @@ money (daily income of the poorest 10%, World Bank) and time (the era people liv
 
 ## Books
 
+- [Время по любви, novella, PDF, Russian, 35 pages]({SITE}/files/vremya-po-lyubvi.pdf)
 - [The Flow of Love: An Owner's Manual, PDF, English, 95 pages]({SITE}/files/the-flow-of-love.pdf)
 - [Поток любви. Инструкция по эксплуатации, PDF, Russian, 89 pages]({SITE}/files/potok-lyubvi.pdf)
 
