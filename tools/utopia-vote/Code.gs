@@ -6,8 +6,9 @@
  *
  *   POST  — {type:'passport'}: когнитивный паспорт со страницы «Любовь» →
  *           лист «Паспорта» и короткое сообщение автору в Telegram;
+ *           {type:'passport-share'}: человек включил сравнение уже после отправки;
  *           без type — голос за Утопию (раздел снят с сайта, приём оставлен).
- *   GET   — ?passports=1: число паспортов, а с 20 — общая статистика;
+ *   GET   — ?passports=1: версия приёма, число паспортов, а с 20 — общая статистика;
  *           ?stats=1: число голосов, страны и разрешённые имена.
  *           Контакты наружу не отдаются никогда.
  *
@@ -32,6 +33,7 @@ function doPost(e) {
     return json({ ok: false, error: 'format' });
   }
   if (data && data.type === 'passport') return passport(data);
+  if (data && data.type === 'passport-share') return passportShare(data);
   if (data.website) return json({ ok: true, count: stats().count });   // ловушка для ботов: делаем вид, что всё в порядке
   if (!(data.elapsed >= 3000)) return json({ ok: false, error: 'fast' });
 
@@ -192,13 +194,18 @@ function cell(s) {
 }
 
 // ── Когнитивный паспорт ─────────────────────────────
-// 36 ответов (1–5): 5 датчиков × 3 режима × 2, затем 3 вещества × «дать», «взять».
+// 48 ответов (1–5): 8 датчиков × 3 режима (сейчас, память, воображение) × 2 вопроса.
+// Ранние паспорта (до 18.12.2026) — 30 ответов, только первые пять датчиков.
 // 6 ориентаций: номер варианта из справочника «Шести из шести», 0 — человек не захотел отвечать.
 // Одно устройство — один паспорт: повторная отправка с тем же ключом обновляет строку.
+// Ответы наружу не отдаются: совместимость сайт считает сам по коду, который человек
+// отправляет партнёру. В таблице — только отметки, кто включил сравнение и кто чей гость.
+const PASSPORT_API = 3;
 const PASSPORT_SHEET = 'Паспорта';
-const PASSPORT_HEADERS = ['Время', 'Главный датчик', 'Ориентации', 'Ответы (36)', 'Ориентации (номера)', 'Пол', 'Ищу', 'Возраст', 'Контакт', 'Сообщить о совпадении', 'Ключ'];
-const PCOL = { time: 1, top: 2, orient: 3, answers: 4, code: 5, sex: 6, seek: 7, age: 8, contact: 9, notify: 10, key: 11 };
-const SENSORS = [['img', 'Образы'], ['snd', 'Звуки'], ['tch', 'Прикосновения'], ['sml', 'Запахи'], ['tst', 'Вкусы']];
+const PASSPORT_HEADERS = ['Время', 'Главный датчик', 'Ориентации', 'Ответы (48)', 'Ориентации (номера)', 'Пол', 'Ищет (для отношений)', 'Что ищет', 'Контакт', 'Сообщить о совпадении', 'Ключ', 'Сравнение', 'Код для приглашений', 'По приглашению'];
+const PCOL = { time: 1, top: 2, orient: 3, answers: 4, code: 5, sex: 6, seek: 7, goal: 8, contact: 9, notify: 10, key: 11, share: 12, pub: 13, ref: 14 };
+const SENSORS = [['img', 'Образы'], ['snd', 'Звуки'], ['tch', 'Прикосновения'], ['sml', 'Запахи'], ['tst', 'Вкусы'], ['kin', 'Тело'], ['int', 'Ощущения'], ['sem', 'Смыслы']];
+const PUB_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 // Варианты — из справочника приложения «Шесть из шести» (axis_options): номер варианта → [код, название].
 const ORIENTATIONS = [
   ['Климатическая', { 1: ['TRP', 'Тропический'], 2: ['SUB', 'Субтропический'], 3: ['TMP', 'Умеренный'], 4: ['CLD', 'Холодный'], 5: ['PLR', 'Полярный'] }],
@@ -210,23 +217,28 @@ const ORIENTATIONS = [
 ];
 const SEX = { f: 'женщина', m: 'мужчина' };
 const SEEK = { f: 'женщину', m: 'мужчину', any: 'не важно' };
-const AGE = { 18: 'до 25', 25: '25–34', 35: '35–44', 45: '45–54', 55: '55+' };
+const GOAL = { r: 'отношения', f: 'друзей', rf: 'отношения и друзей' };
 const PASSPORT_STATS_FROM = 20;
 
 function passport(data) {
   if (data.website) return json({ ok: true });   // ловушка для ботов
   if (!(data.elapsed >= 3000)) return json({ ok: false, error: 'fast' });
-  const a = String(data.a || '');
+  let a = String(data.a || '');
   const o = String(data.o || '');
   const key = String(data.id || '');
   const contact = String(data.contact || '').trim().slice(0, 120);
   const known = /^[0-9]{6}$/.test(o) && o.split('').every((d, i) => d === '0' || ORIENTATIONS[i][1][d]);
-  if (!/^[1-5]{36}$/.test(a) || !known || !/^[0-9a-f]{24}$/.test(key) || data.consent !== true || /[<>]/.test(contact)) {
+  if (/^[1-5]{30}(?:[1-5]{6})?$/.test(a)) a = a.slice(0, 30);   // ранний паспорт со старой страницы
+  else if (!/^[1-5]{48}$/.test(a)) a = '';
+  if (!a || !known || !/^[0-9a-f]{24}$/.test(key) || data.consent !== true || /[<>]/.test(contact)) {
     return json({ ok: false, error: 'invalid' });
   }
   const sex = SEX[data.sex] ? data.sex : '';
   const seek = SEEK[data.seek] ? data.seek : '';
-  const age = AGE[data.age] ? data.age : '';
+  const goal = GOAL[data.goal] ? data.goal : '';
+  const share = data.share === true;
+  const pub = share && PUB_RE.test(String(data.pub || '')) ? String(data.pub) : '';
+  let ref = PUB_RE.test(String(data.ref || '')) ? String(data.ref) : '';
 
   const cache = CacheService.getScriptCache();
   const recent = Number(cache.get('recent') || 0);
@@ -235,7 +247,7 @@ function passport(data) {
 
   const top = mainSensors(a).map((i) => SENSORS[i][1]).join(', ');
   const orientText = ORIENTATIONS.map(([name, options], i) => name + ': ' + (options[o[i]] ? options[o[i]][1] + ' (' + options[o[i]][0] + ')' : '—')).join('; ');
-  const values = [new Date(), top, orientText, "'" + a, "'" + o, SEX[sex] || '', SEEK[seek] || '', AGE[age] || '', cell(contact), !!contact, key];
+  const values = [new Date(), top, orientText, "'" + a, "'" + o, SEX[sex] || '', SEEK[seek] || '', GOAL[goal] || '', cell(contact), !!contact, key, share, pub, ref];
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -249,22 +261,65 @@ function passport(data) {
       const found = keys.findIndex((r) => r[0] === key);
       if (found >= 0) { row = found + 2; updated = true; }
     }
-    if (updated) sheet.getRange(row, 1, 1, values.length).setValues([values]);
-    else { sheet.appendRow(values); row = sheet.getLastRow(); }
+    if (updated) {
+      // Код и приглашение не теряем, если в новой отправке их нет.
+      const was = sheet.getRange(row, PCOL.pub, 1, 2).getValues()[0];
+      if (!values[PCOL.pub - 1] && was[0]) { values[PCOL.pub - 1] = was[0]; values[PCOL.share - 1] = true; }
+      if (!values[PCOL.ref - 1] && was[1]) values[PCOL.ref - 1] = was[1];
+      sheet.getRange(row, 1, 1, values.length).setValues([values]);
+    } else { sheet.appendRow(values); row = sheet.getLastRow(); }
+    ref = values[PCOL.ref - 1];
     sheet.getRange(row, PCOL.notify).insertCheckboxes();
+    sheet.getRange(row, PCOL.share).insertCheckboxes();
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
   cache.remove('pstats');
   const s = passportStats();
-  notifyPassport(row, { top, contact: !!contact, updated }, s.count);
+  notifyPassport(row, { top, contact: !!contact, updated, goal: GOAL[goal] || '', share: !!values[PCOL.pub - 1], from: ref ? inviterRow(ref) : 0 }, s.count);
   return json({ ok: true, updated, count: s.count });
 }
 
+// Человек включил сравнение, когда паспорт уже был в базе: отмечаем, без сообщения в Telegram.
+function passportShare(data) {
+  const key = String(data.id || '');
+  const pub = String(data.pub || '');
+  if (!/^[0-9a-f]{24}$/.test(key) || !PUB_RE.test(pub) || data.share !== true) return json({ ok: false, error: 'invalid' });
+  const cache = CacheService.getScriptCache();
+  const recent = Number(cache.get('recent') || 0);
+  if (recent >= MAX_PER_10_MIN) return json({ ok: false, error: 'busy' });
+  cache.put('recent', String(recent + 1), 600);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sheet = getPassportSheet();
+    const last = sheet.getLastRow();
+    if (last < 2) return json({ ok: false, error: 'missing' });
+    const found = sheet.getRange(2, PCOL.key, last - 1, 1).getValues().findIndex((r) => r[0] === key);
+    if (found < 0) return json({ ok: false, error: 'missing' });
+    sheet.getRange(found + 2, PCOL.share, 1, 2).setValues([[true, pub]]);
+    sheet.getRange(found + 2, PCOL.share).insertCheckboxes();
+  } finally {
+    lock.releaseLock();
+  }
+  return json({ ok: true });
+}
+
+// Строка того, кто пригласил, — по его коду для приглашений.
+function inviterRow(ref) {
+  const sheet = getPassportSheet();
+  const last = sheet.getLastRow();
+  if (last < 2) return 0;
+  const found = sheet.getRange(2, PCOL.pub, last - 1, 1).getValues().findIndex((r) => r[0] === ref);
+  return found >= 0 ? found + 2 : 0;
+}
+
 // Главный датчик — тот, у которого сумма шести ответов больше; при равенстве — все такие.
+// В раннем паспорте (30 ответов) датчиков пять.
 function mainSensors(a) {
-  const sums = SENSORS.map((_, s) => a.slice(s * 6, s * 6 + 6).split('').reduce((x, d) => x + Number(d), 0));
+  const count = a.length >= 48 ? SENSORS.length : 5;
+  const sums = SENSORS.slice(0, count).map((_, s) => a.slice(s * 6, s * 6 + 6).split('').reduce((x, d) => x + Number(d), 0));
   const best = Math.max.apply(null, sums);
   return sums.map((v, i) => (v === best ? i : -1)).filter((i) => i >= 0);
 }
@@ -275,7 +330,7 @@ function passportStats() {
   if (hit) return JSON.parse(hit);
   const sheet = getPassportSheet();
   const last = sheet.getLastRow();
-  const out = { passports: true, count: Math.max(0, last - 1) };
+  const out = { passports: true, v: PASSPORT_API, count: Math.max(0, last - 1) };
   if (out.count >= PASSPORT_STATS_FROM) {
     const rows = sheet.getRange(2, PCOL.answers, last - 1, 2).getValues();
     out.top = {};
@@ -284,7 +339,7 @@ function passportStats() {
     rows.forEach(([answers, code]) => {
       const a = String(answers).replace(/^'/, '');
       const o = String(code).replace(/^'/, '');
-      if (/^[1-5]{36}$/.test(a)) mainSensors(a).forEach((i) => { out.top[SENSORS[i][0]] += 1; });
+      if (/^[1-5]{48}$/.test(a) || /^[1-5]{30}(?:[1-5]{6})?$/.test(a)) mainSensors(a.length === 36 ? a.slice(0, 30) : a).forEach((i) => { out.top[SENSORS[i][0]] += 1; });
       if (/^[0-9]{6}$/.test(o)) o.split('').forEach((d, i) => { out.orient[i][Number(d)] += 1; });
     });
   }
@@ -303,9 +358,12 @@ function notifyPassport(row, v, count) {
   const lines = [
     `🧭 <b>${v.updated ? 'Паспорт обновлён' : 'Новый когнитивный паспорт'}</b> — всего ${count}`,
     `Главный датчик: ${esc(v.top)}`,
+    v.goal ? `Ищет: ${esc(v.goal)}` : '',
     v.contact ? 'Контакт оставлен: просит сообщить о совпадении.' : 'Без контакта.',
+    v.from ? `По приглашению — из строки ${v.from}.` : '',
+    v.share ? 'Сравнение с партнёром включено.' : '',
     `<a href="${link}">Открыть строку в таблице</a>`,
-  ];
+  ].filter(Boolean);
   send(token, chat, lines.join('\n'));
 }
 
@@ -318,6 +376,10 @@ function getPassportSheet() {
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, PASSPORT_HEADERS.length).setFontWeight('bold');
     sheet.hideColumns(PCOL.key);
+  } else {
+    // Лист из ранней версии: обновляем заголовки (новые колонки — справа).
+    const head = sheet.getRange(1, 1, 1, PASSPORT_HEADERS.length);
+    if (head.getValues()[0].join('|') !== PASSPORT_HEADERS.join('|')) head.setValues([PASSPORT_HEADERS]).setFontWeight('bold');
   }
   return sheet;
 }

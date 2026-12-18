@@ -71,7 +71,7 @@ META = {
              'За второй — ИИ-автоматизация бизнеса.'),
     'love': ('Любовь: фильм «Инженерия отношений» и когнитивный паспорт — Kaizen Blue Ocean',
              'Почему с одним человеком мы понимаем друг друга с полуслова, а с другим спотыкаемся о простое? '
-             'Фильм о датчиках, режимах и шести ориентациях, когнитивный паспорт из 36 вопросов и бесплатные книги.'),
+             'Фильм о датчиках, режимах и шести ориентациях, когнитивный паспорт, проверка совместимости с партнёром или другом и бесплатные книги.'),
     'money': ('Деньги: бизнес, который работает сам — Kaizen Blue Ocean',
               'В ближайшие 5–10 лет работу линейных сотрудников возьмёт на себя ИИ, а деньгами будут заниматься '
               'предприниматели. Хотите быть среди них — начните с ИИ-автоматизации на marketgame.biz.'),
@@ -328,8 +328,11 @@ value instead of fighting over the same customers, today mainly through AI autom
 - [Home]({SITE}/): two doors, and a planet that heals when both love and money are switched on
 - [Love]({SITE}/love/): the film “Engineering of relationships” (“Инженерия отношений”, about 9 minutes): five
   senses, three modes (now, memory, imagination), six orientations (climate, personal, household, social, resource,
-  worldview), and the DCL code (want · agree · allowed). A cognitive passport: 36 questions and six orientations,
-  anonymous, collected for a future AI matchmaker; matching does not work yet. Two free books.
+  worldview), and the DCL code (want · agree · allowed). A cognitive passport: eight senses (sight, sound, touch,
+  smell, taste, body in space, interoception, meaning) in three modes (now, memory, imagination), 48 questions, plus
+  six orientations; anonymous, collected for a future AI matchmaker. A compatibility check: send a partner or friend
+  an invite link with your code and compare passports on an overlaid radar chart (as a couple or as friends; the
+  comparison runs in the browser). Two free books.
 - [Money]({SITE}/money/): the author's forecast that AI will replace line employees within 5–10 years and money will
   be made by entrepreneurs; a link to Market Game, AI automation for business, at https://marketgame.biz/
 

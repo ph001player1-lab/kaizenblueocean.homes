@@ -1,19 +1,26 @@
-// Когнитивный паспорт на странице «Любовь».
+// Когнитивный паспорт и проверка совместимости на странице «Любовь».
 //
-// 36 вопросов по модели фильма «Инженерия отношений», в духе паспорта DCL:
-//   часть 1 — что у вас есть: 5 датчиков × 3 режима (сейчас, память,
-//   воображение) × 2 вопроса = 30;
-//   часть 2 — что вы передаёте: 3 вещества × «дать» и «взять» = 6.
-// Плюс шесть ориентаций — варианты из приложения «Шесть из шести» — и,
-// по желанию, пол, кого ищете, возраст и контакт для совпадения.
+// Паспорт — по модели фильма «Инженерия отношений», в духе паспорта DCL:
+//   8 датчиков × 3 режима (сейчас, память, воображение) × 2 вопроса = 48 ответов,
+//   плюс шесть ориентаций — варианты из приложения «Шесть из шести».
+// Датчики: пять привычных чувств, тело в пространстве (движение), ощущения внутри
+// тела (интероцепция) и смыслы (идеи, системы, логика). Порядок не менять: первые
+// пять были в паспорте с самого начала, по ним сохраняются прежние ответы.
+// По желанию: что человек ищет (отношения, друзей), пол и контакт для совпадения.
+// «Что вы передаёте» (дать / взять) и возраст в паспорт не входят — решение автора
+// 18.12.2026: передача решается в моменте и с каждым по-своему, возраст не важен.
 //
-// Ответы уходят в Google Таблицу автора через тот же скрипт, что принимал голоса
-// (tools/utopia-vote/Code.gs). Имя не спрашиваем; наружу скрипт отдаёт только
-// число паспортов и, начиная с 20, общую статистику. Пока скрипт не обновлён,
-// паспорт сохраняется на устройстве и отправится сам, когда приём откроется.
+// Ответы уходят в Google Таблицу автора (tools/utopia-vote/Code.gs). Имя не спрашиваем;
+// наружу скрипт отдаёт только число паспортов и, с 20, общую статистику.
+//
+// Совместимость считается прямо в браузере. Паспорт сворачивается в код из 28 знаков
+// (48 ответов и 6 ориентаций); код и ссылку-приглашение человек сам отправляет
+// партнёру или другу. Скрипт ответы наружу не отдаёт — только отмечает в таблице,
+// кто включил сравнение и кто пришёл по чьему приглашению.
 
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw3prdqhFkwQ0mgXP2lLKBcCVZZi8ldUKVry2OENw6DZ6exK_TPCIzxFZ-R8O1HrZfl/exec';
 const SHOW_STATS_FROM = 20;
+const API = 3;   // версия скрипта, которая принимает паспорт из 48 ответов
 
 // Шкалы — как в когнитивном паспорте DCL (dcl832.click/passport/).
 const SCALES = {
@@ -22,14 +29,14 @@ const SCALES = {
   ease: ['Не получается', 'С трудом', 'Получается', 'Легко', 'Очень легко'],
 };
 const MODES = [
-  { name: 'Сейчас', hint: 'как датчик ловит то, что происходит прямо сейчас' },
-  { name: 'Память', hint: 'как вы достаёте из головы то, что уже было' },
-  { name: 'Воображение', hint: 'можете ли вы создать в голове то, чего ещё не было' },
+  { name: 'Сейчас', short: 'как воспринимаете', hint: 'как датчик ловит то, что происходит прямо сейчас' },
+  { name: 'Память', short: 'как вспоминаете', hint: 'как вы достаёте из головы то, что уже было' },
+  { name: 'Воображение', short: 'как представляете', hint: 'можете ли вы создать в голове то, чего ещё не было' },
 ];
 
 // Пять датчиков из фильма. В каждом режиме — два вопроса: {t: текст, s: шкала} или {t, o: свои варианты}.
 export const SENSORS = [
-  { key: 'img', name: 'Образы', title: 'Образы — то, что вы видите', q: [
+  { key: 'img', name: 'Образы', title: 'Образы — то, что вы видите', format: 'картинки, фото, видео, наглядные примеры', q: [
     [{ t: 'Вы смотрите на закат. Сколько оттенков вы в нём замечаете?', o: ['Пару цветов', 'Несколько', 'Много', 'Очень много', 'Десятки, и все разные'] },
      { t: 'Как часто вы замечаете детали, которые другие пропускают: пятнышко на рубашке, новую вывеску, сдвинутую вещь?', s: 'freq' }],
     [{ t: 'Вспомните лицо близкого человека. Что возникает у вас в голове?', o: ['Ничего не вижу — просто знаю, как он выглядит', 'Слабый, размытый образ', 'Различимый образ', 'Яркое, детальное лицо', 'Вижу почти как вживую'] },
@@ -37,7 +44,7 @@ export const SENSORS = [
     [{ t: 'Представьте красное яблоко на синей тарелке. Что происходит у вас в голове?', o: ['Ничего не вижу, просто понимаю, что это', 'Возникает слабый образ', 'Вижу достаточно различимый образ', 'Вижу яркое детальное изображение', 'Вижу практически как реальный предмет'] },
      { t: 'Представьте дом, в котором вы никогда не были, — таким, каким хотели бы его видеть. Получается увидеть его в цвете и деталях?', s: 'vivid' }],
   ] },
-  { key: 'snd', name: 'Звуки', title: 'Звуки — то, что вы слышите', q: [
+  { key: 'snd', name: 'Звуки', title: 'Звуки — то, что вы слышите', format: 'голос, разговор, объяснение вслух', q: [
     [{ t: 'Вы сидите у моря. Сколько разных звуков вы различаете в шуме прибоя?', o: ['Ровный шум', 'Пару звуков', 'Несколько', 'Много', 'Целый оркестр голосов'] },
      { t: 'Как часто интонация человека говорит вам больше, чем его слова?', s: 'freq' }],
     [{ t: 'Вспомните голос близкого человека. Насколько отчётливо вы можете его мысленно услышать?', s: 'vivid' },
@@ -45,7 +52,7 @@ export const SENSORS = [
     [{ t: 'Представьте, как знакомая песня звучит в исполнении детского хора. Получается её услышать?', s: 'vivid' },
      { t: 'Попробуйте придумать мелодию, которой ещё нет, и мысленно её напеть. Получается?', s: 'ease' }],
   ] },
-  { key: 'tch', name: 'Прикосновения', title: 'Прикосновения — то, что чувствует кожа', q: [
+  { key: 'tch', name: 'Прикосновения', short: 'Касание', title: 'Прикосновения — то, что чувствует кожа', format: 'прикосновение, объятие, предмет в руках', q: [
     [{ t: 'Насколько тонко вы чувствуете ткань, температуру, лёгкое прикосновение?', o: ['Почти не замечаю', 'Слабо', 'Обычно', 'Тонко', 'Очень тонко — чувствую любую мелочь'] },
      { t: 'Как часто прикосновение или объятие успокаивает вас быстрее любых слов?', s: 'freq' }],
     [{ t: 'Вспомните, каково гладить кошку или трогать мягкое полотенце. Насколько отчётливо ощущение в ладони?', s: 'vivid' },
@@ -53,7 +60,7 @@ export const SENSORS = [
     [{ t: 'Представьте, что держите в ладони камень — тёплый, гладкий и тяжёлый. Ощущаете его?', s: 'vivid' },
      { t: 'Представьте ткань, которой не бывает: мягкую, как мех, и прохладную, как шёлк. Получается её почувствовать?', s: 'vivid' }],
   ] },
-  { key: 'sml', name: 'Запахи', title: 'Запахи', q: [
+  { key: 'sml', name: 'Запахи', title: 'Запахи', format: 'живые детали места и обстановки', q: [
     [{ t: 'Как часто вы замечаете запахи раньше других?', s: 'freq' },
      { t: 'Насколько запах места или человека влияет на ваше впечатление?', o: ['Совсем не влияет', 'Чуть-чуть', 'Заметно', 'Сильно', 'Решает всё'] }],
     [{ t: 'Вспомните запах свежего хлеба или кофе. Получается его почувствовать?', s: 'vivid' },
@@ -61,7 +68,7 @@ export const SENSORS = [
     [{ t: 'Представьте запах, которого не бывает: клубника с дымом костра. Получается его почувствовать?', s: 'vivid' },
      { t: 'Представьте, как пахнет дом вашей мечты. Возникает ли запах?', s: 'vivid' }],
   ] },
-  { key: 'tst', name: 'Вкусы', title: 'Вкусы', q: [
+  { key: 'tst', name: 'Вкусы', title: 'Вкусы', format: 'сравнения с привычными ощущениями, совместная еда', q: [
     [{ t: 'Насколько тонко вы различаете оттенки вкуса в еде и напитках?', o: ['Почти не различаю', 'Только основное: сладко, солоно', 'Обычно', 'Тонко', 'Очень тонко — как дегустатор'] },
      { t: 'Как часто вкусная еда становится главным удовольствием дня?', s: 'freq' }],
     [{ t: 'Можете ли вы мысленно ощутить вкус любимого блюда?', s: 'vivid' },
@@ -69,17 +76,34 @@ export const SENSORS = [
     [{ t: 'Представьте вкус мороженого с солёным огурцом. Ощущаете хоть что-то?', s: 'vivid' },
      { t: 'Читая рецепт незнакомого блюда, вы мысленно «пробуете» его на вкус?', s: 'freq' }],
   ] },
-];
-
-// Что вы передаёте: три вещества из фильма, «дать» и «взять».
-export const SUBSTANCES = [
-  { name: 'Информация', give: { t: 'Как часто вы объясняете, рассказываете и делитесь тем, что знаете?', s: 'freq' }, take: { t: 'Как часто вы с интересом слушаете и расспрашиваете близкого человека?', s: 'freq' } },
-  { name: 'Ресурс', give: { t: 'Как часто вы выражаете заботу делами, подарками или деньгами?', s: 'freq' }, take: { t: 'Насколько легко вам принимать помощь, подарки и заботу делом?', s: 'ease' } },
-  { name: 'Состояние', give: { t: 'Когда вам плохо или хорошо, как часто вы делитесь этим с близким?', s: 'freq' }, take: { t: 'Как часто вы можете просто выслушать и побыть рядом, не давая советов?', s: 'freq' } },
+  { key: 'kin', name: 'Тело', title: 'Тело — движение и положение в пространстве', format: 'сделать вместе, показать руками, попробовать самому', q: [
+    [{ t: 'Насколько точно вы чувствуете своё тело с закрытыми глазами: где руки, как стоите, куда наклонились?', o: ['Почти не чувствую', 'Смутно', 'Обычно', 'Точно', 'Очень точно'] },
+     { t: 'Насколько легко вы повторяете новое движение за кем-то: танец, упражнение, приём?', s: 'ease' }],
+    [{ t: 'Вспомните, как вы катались на велосипеде или плавали. Чувствуете движение тела?', s: 'vivid' },
+     { t: 'Вспомните, как поднимались в гору или по крутой лестнице. Ощущаете усилие в ногах?', s: 'vivid' }],
+    [{ t: 'Представьте, что делаете сальто на батуте. Чувствуете движение — разбег, толчок, поворот?', s: 'vivid' },
+     { t: 'Разбираясь, как что-то сделать, вы мысленно проигрываете движения — руками, телом?', s: 'freq' }],
+  ] },
+  { key: 'int', name: 'Ощущения', title: 'Ощущения внутри тела — сердце, дыхание, голод, волнение', format: 'время прислушаться к себе, без спешки', q: [
+    [{ t: 'Насколько рано вы замечаете, что происходит внутри: голод, жажду, усталость, участившееся сердце?', o: ['Только когда уже сильно', 'Поздно', 'Обычно', 'Рано', 'Сразу, по малейшим признакам'] },
+     { t: 'Принимая решение, вы опираетесь на ощущения в теле — «внутри сжалось», «стало легко»?', s: 'freq' }],
+    [{ t: 'Вспомните, каково быть очень голодным или сильно уставшим. Возникает ли это ощущение в теле сейчас?', s: 'vivid' },
+     { t: 'Вспомните сильное волнение — экзамен, важную встречу. Чувствуете, как тогда было внутри?', s: 'vivid' }],
+    [{ t: 'Представьте, что вы только что взбежали на десятый этаж. Ощущаете дыхание и стук сердца?', s: 'vivid' },
+     { t: 'Представьте, что прыгаете в холодную воду. Чувствуете, как перехватывает дыхание?', s: 'vivid' }],
+  ] },
+  { key: 'sem', name: 'Смыслы', title: 'Смыслы — идеи, системы, абстракции, логика', format: 'сначала суть и общая идея, детали потом', q: [
+    [{ t: 'Слушая человека или читая текст, как быстро вы схватываете главную мысль — суть, а не детали?', o: ['С трудом', 'Не сразу', 'Обычно', 'Быстро', 'Мгновенно, раньше, чем договорят'] },
+     { t: 'Как часто вы видите систему там, где другие видят отдельные факты: связи, закономерности, причины?', s: 'freq' }],
+    [{ t: 'Вспомните книгу или фильм, который видели год назад. Насколько хорошо вы помните суть — о чём это и чем закончилось?', o: ['Почти ничего', 'Обрывки', 'Основное', 'Хорошо', 'Очень хорошо, со смыслом и выводами'] },
+     { t: 'Вспомните давний важный разговор. Насколько ясно вы помните его суть и выводы — даже если забыли слова?', s: 'vivid' }],
+    [{ t: 'Бывает ли, что новая идея приходит целиком — вы понимаете её раньше, чем находите слова?', s: 'freq' },
+     { t: 'Можете ли вы в уме выстроить длинную цепочку рассуждений — «если…, то…, а значит…» — и не потерять нить?', s: 'ease' }],
+  ] },
 ];
 
 // Шесть ориентаций — варианты из приложения «Шесть из шести» (бот @six_by_six_bot).
-// v — номер варианта, как в его справочнике axis_options: номера не менять, иначе разъедутся ответы.
+// v — номер варианта, как в его справочнике axis_options: номера не менять, иначе разъедутся ответы и коды.
 export const ORIENTATIONS = [
   { name: 'Климатическая', ask: 'Где вы хотите жить?', options: [
     [1, 'TRP', 'Тропический', 'Круглый год +24…+35 °C'], [2, 'SUB', 'Субтропический', 'Лето +25…+35 °C, зима +5…+15 °C'],
@@ -109,16 +133,20 @@ export const ORIENTATIONS = [
 ];
 const SKIP = 'Не хочу отвечать';
 const optionOf = (i, v) => ORIENTATIONS[i].options.find((o) => o[0] === v);
+// Для дружбы личная и бытовая ориентации не важны — их в сравнении не считаем.
+const FRIENDS_SKIP = [1, 2];
 
-const ABOUT = [
-  { key: 'sex', label: 'Я', options: [['f', 'Женщина'], ['m', 'Мужчина'], ['', 'Не скажу']] },
-  { key: 'seek', label: 'Ищу', options: [['m', 'Мужчину'], ['f', 'Женщину'], ['any', 'Не важно'], ['', 'Не скажу']] },
-  { key: 'age', label: 'Возраст', options: [['18', 'до 25'], ['25', '25–34'], ['35', '35–44'], ['45', '45–54'], ['55', '55 и старше'], ['', 'Не скажу']] },
-];
+const GOALS = [['r', 'Отношения', 'романтические, для пары'], ['f', 'Друзей', 'например, после переезда']];
+const SEX = [['f', 'Женщина'], ['m', 'Мужчина'], ['', 'Не скажу']];
+const SEEK = [['m', 'Мужчину'], ['f', 'Женщину'], ['any', 'Не важно'], ['', 'Не скажу']];
 
-const N = 36;
-const STEPS = SENSORS.length + 3;   // 5 датчиков, вещества, ориентации, о себе
-const KEY = { draft: 'kbo.passport.draft', done: 'kbo.passport.done', pending: 'kbo.passport.pending', id: 'kbo.passport.id' };
+const N = SENSORS.length * 6;       // 48 ответов
+const OLD = 30;                     // до 18.12.2026 было пять датчиков
+const STEPS = SENSORS.length + 2;   // 8 датчиков, ориентации, о себе
+const KEY = {
+  draft: 'kbo.passport.draft', done: 'kbo.passport.done', pending: 'kbo.passport.pending', id: 'kbo.passport.id',
+  pub: 'kbo.passport.pub', share: 'kbo.passport.share', invite: 'kbo.passport.invite', name: 'kbo.passport.name', kind: 'kbo.passport.kind',
+};
 
 const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } },
@@ -135,6 +163,101 @@ const plural = (n, one, few, many) => {
   if (u >= 2 && u <= 4) return few;
   return many;
 };
+const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} и ${names[names.length - 1]}` : names[0]);
+const cleanName = (s) => String(s || '').replace(/[<>"&\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+
+function digits(v, len) {
+  const arr = Array.isArray(v) ? v : String(v == null ? '' : v).split('').map(Number);
+  return arr.slice(0, len);
+}
+// Ранние паспорта — 30 или 36 ответов (последние шесть были «дать / взять»): первые 30 —
+// те же пять датчиков, остальное дополняем нулями, человек ответит на новые вопросы.
+function fit(v) {
+  const a = digits(v, N);
+  if (a.length === N) return a;
+  return a.length >= OLD ? a.slice(0, OLD).concat(Array(N - OLD).fill(0)) : Array(N).fill(0);
+}
+
+// Свой готовый паспорт: уже в базе или ждёт отправки.
+function own() {
+  const src = store.get(KEY.done) || store.get(KEY.pending);
+  if (!src) return null;
+  const a = digits(src.a, N);
+  const o = digits(src.o, 6);
+  if (a.length !== N || !a.every((v) => v >= 1 && v <= 5) || o.length !== 6) return null;
+  return { a, o, sex: src.sex === 'm' || src.sex === 'f' ? src.sex : '' };
+}
+// Паспорт из ранней версии: прежние ответы есть, новых датчиков нет.
+function legacy() {
+  const src = store.get(KEY.done) || store.get(KEY.pending);
+  if (!src || own()) return null;
+  const a = fit(src.a);
+  const o = digits(src.o, 6);
+  return a.some((v) => v) && o.length === 6 ? { a, o } : null;
+}
+
+// ── код паспорта ─────────────────────────────────────
+// 48 ответов (основание 5) и 6 ориентаций (основание 10) — одно число меньше 2^135.
+// Пишем его 27 знаками Crockford Base32 (без I, L, O, U — их не спутать) и добавляем
+// контрольный знак, чтобы опечатка в коде не дала чужой паспорт.
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const BODY = 27;
+const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{28}$/;
+const PUB_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
+const MAXN = 5n ** 48n * 10n ** 6n;
+const checkChar = (s) => B32[[...s].reduce((sum, c, i) => sum + (i + 1) * B32.indexOf(c), 0) % 31];
+
+export function encode(a, o) {
+  let n = 0n;
+  for (const d of a) n = n * 5n + BigInt(d - 1);
+  for (const d of o) n = n * 10n + BigInt(Math.max(0, d));
+  let s = '';
+  for (let i = 0; i < BODY; i++) { s = B32[Number(n % 32n)] + s; n /= 32n; }
+  return s + checkChar(s);
+}
+
+export function decode(raw) {
+  const s = String(raw || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  if (!CODE_RE.test(s) || checkChar(s.slice(0, BODY)) !== s[BODY]) return null;
+  let n = 0n;
+  for (const c of s.slice(0, BODY)) n = n * 32n + BigInt(B32.indexOf(c));
+  if (n >= MAXN) return null;
+  const o = [];
+  for (let i = 0; i < 6; i++) { o.unshift(Number(n % 10n)); n /= 10n; }
+  const a = [];
+  for (let i = 0; i < N; i++) { a.unshift(Number(n % 5n) + 1); n /= 5n; }
+  if (!o.every((v, i) => v === 0 || optionOf(i, v))) return null;
+  return { a, o };
+}
+
+const fmt = (code) => code.replace(/^(.{7})(.{7})(.{7})(.{7})$/, '$1-$2-$3-$4');
+
+// Код, ссылку-приглашение или сообщение со ссылкой — во что-то одно.
+export function parseInvite(text) {
+  const raw = String(text || '').trim();
+  let code = raw;
+  let ref = '';
+  let name = '';
+  let kind = 'pair';
+  let sex = '';
+  const link = raw.match(/[?&]p=([0-9A-Za-z-]+)/);
+  if (link) {
+    code = link[1];
+    const r = raw.match(/[?&]r=([0-9A-Za-z]{8})(?=[&#\s]|$)/);
+    ref = r ? r[1].toUpperCase() : '';
+    const n = raw.match(/[?&]n=([^&#\s]*)/);
+    if (n) { try { name = decodeURIComponent(n[1].replace(/\+/g, ' ')); } catch (e) { name = ''; } }
+    if (/[?&]g=f(?=[&#\s]|$)/.test(raw)) kind = 'friends';
+    const sx = raw.match(/[?&]s=([mf])(?=[&#\s]|$)/);
+    if (sx) sex = sx[1];
+  } else if (!decode(raw)) {
+    const m = raw.match(/[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}/);
+    if (m) code = m[0];
+  }
+  const data = decode(code);
+  if (!data) return null;
+  return { code: encode(data.a, data.o), ref: PUB_RE.test(ref) ? ref : '', name: cleanName(name), kind, sex, at: Date.now() };
+}
 
 // ── расчёт результата ────────────────────────────────
 export function profile(a) {
@@ -148,34 +271,147 @@ export function profile(a) {
   const top = bySensor.map((v, i) => (v === best ? i : -1)).filter((i) => i >= 0);
   const byMode = MODES.map((_, m) => grid.reduce((sum, row) => sum + row[m], 0));
   const bestMode = byMode.indexOf(Math.max(...byMode));
-  const flow = SUBSTANCES.map((_, i) => ({ give: a[30 + i * 2], take: a[31 + i * 2] }));
-  return { grid, top, bestMode, flow };
+  return { grid, top, bestMode };
 }
 
-function newId() {
-  const bytes = new Uint8Array(12);
-  (window.crypto || {}).getRandomValues ? crypto.getRandomValues(bytes) : bytes.forEach((_, i) => { bytes[i] = Math.random() * 256; });
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+// Совместимость двух паспортов. mode: 'pair' — отношения, 'friends' — дружба.
+export function compare(me, other, mode = 'pair') {
+  const p = profile(me.a);
+  const q = profile(other.a);
+  let diff = 0;
+  p.grid.forEach((row, s) => row.forEach((v, m) => { diff += Math.abs(v - q.grid[s][m]); }));
+  const perception = Math.round(100 - diff / (SENSORS.length * MODES.length));
+  const avg = (row) => Math.round(row.reduce((x, y) => x + y, 0) / row.length);
+  const sensors = SENSORS.map((s, i) => ({ name: s.name, me: avg(p.grid[i]), other: avg(q.grid[i]) }));
+  const lead = (pr) => SENSORS[pr.top[0]];
+  const orient = ORIENTATIONS.map((o, i) => {
+    const x = me.o[i];
+    const y = other.o[i];
+    let state = x > 0 && y > 0 ? (x === y ? 'same' : 'diff') : 'skip';
+    if (mode === 'friends' && FRIENDS_SKIP.includes(i)) state = 'off';
+    return { name: o.name, state, me: x > 0 ? optionOf(i, x)[2] : '', other: y > 0 ? optionOf(i, y)[2] : '' };
+  });
+  const asked = orient.filter((r) => r.state === 'same' || r.state === 'diff').length;
+  const same = orient.filter((r) => r.state === 'same').length;
+  const total = asked ? Math.round((perception + (same / asked) * 100) / 2) : perception;
+  const byMode = MODES.map((_, m) => Math.round(100 - p.grid.reduce((sum, row, i) => sum + Math.abs(row[m] - q.grid[i][m]), 0) / SENSORS.length));
+  return { total, perception, same, asked, sensors, orient, byMode, grids: [p.grid, q.grid], modes: [p.bestMode, q.bestMode], main: [lead(p), lead(q)] };
+}
+
+function notes(c, who) {
+  const out = [];
+  const common = c.sensors.filter((s) => s.me >= 60 && s.other >= 60).map((s) => s.name);
+  out.push(common.length
+    ? `<b>Общий язык — ${list(common)}.</b> Здесь вы понимаете друг друга с полуслова. Через ${common.length > 1 ? 'эти датчики' : 'этот датчик'} проще всего договариваться и радовать друг друга.`
+    : '<b>Явного общего датчика нет.</b> Это не плохо: просто договариваться придётся словами и примерами, а не намёками.');
+  const gap = [...c.sensors].sort((x, y) => Math.abs(y.me - y.other) - Math.abs(x.me - x.other))[0];
+  if (Math.abs(gap.me - gap.other) >= 30) {
+    out.push(`<b>Сильнее всего вы различаетесь в датчике «${gap.name}»:</b> вы — ${gap.me}, ${esc(who)} — ${gap.other}. Что одному очевидно, второй может просто не заметить. Объясняйте словами — это не упрёк, а перевод.`);
+  }
+  out.push(c.modes[0] === c.modes[1]
+    ? `<b>У обоих сильнее режим «${MODES[c.modes[0]].name}»</b> — ${MODES[c.modes[0]].hint}.`
+    : `<b>Вы сильнее в режиме «${MODES[c.modes[0]].name}», ${esc(who)} — в режиме «${MODES[c.modes[1]].name}».</b> Вместе вы замечаете больше, чем поодиночке.`);
+  const Who = who.charAt(0).toUpperCase() + who.slice(1);
+  out.push(`<b>Как объяснять друг другу.</b> Вам лучше всего заходит: ${c.main[0].format} (главный датчик — ${c.main[0].name}). ${esc(Who)}: ${c.main[1].format} (${c.main[1].name}).`);
+  return out;
+}
+
+// Круговая диаграмма датчиков, как в паспорте DCL: до двух профилей поверх друг друга.
+// series — [{ values: [0…100 по датчикам], name, tone }]; tone: m — синий, f — розовый,
+// a / b — нейтральные (пол не указан). Второй профиль всегда пунктиром, чтобы не слиться.
+const tone = (sex, fallback) => (sex === 'm' || sex === 'f' ? sex : fallback);
+function radar(series) {
+  const size = 360;
+  const c = size / 2;
+  const R = 122;
+  const n = SENSORS.length;
+  const pt = (i, r) => {
+    const a = ((-90 + (360 / n) * i) * Math.PI) / 180;
+    return [c + Math.cos(a) * r, c + Math.sin(a) * r];
+  };
+  const xy = (p) => p.map((v) => v.toFixed(1)).join(',');
+  const ring = (k) => SENSORS.map((_, i) => xy(pt(i, (R * k) / 4))).join(' ');
+  let svg = `<svg class="radar" viewBox="-66 0 492 ${size}" role="img" aria-label="Круговая диаграмма датчиков, от 0 до 100">`;
+  for (let k = 1; k <= 4; k++) svg += `<polygon class="radar__ring" points="${ring(k)}"/>`;
+  SENSORS.forEach((sensor, i) => {
+    const [x, y] = pt(i, R);
+    const [lx, ly] = pt(i, R + 20);
+    const anchor = Math.abs(lx - c) < 4 ? 'middle' : lx > c ? 'start' : 'end';
+    svg += `<line class="radar__axis" x1="${c}" y1="${c}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+    svg += `<text class="radar__label" x="${lx.toFixed(1)}" y="${(ly + 5).toFixed(1)}" text-anchor="${anchor}">${sensor.short || sensor.name}</text>`;
+  });
+  series.forEach((one, j) => {
+    const pts = one.values.map((v, i) => pt(i, (R * Math.max(4, v)) / 100));
+    const cls = `radar--${one.tone || (j ? 'b' : 'a')}${j ? ' is-second' : ''}`;
+    svg += `<polygon class="radar__shape ${cls}" points="${pts.map(xy).join(' ')}"/>`;
+    pts.forEach(([x, y], i) => {
+      svg += `<circle class="radar__dot ${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"><title>${esc(one.name)}: ${SENSORS[i].name} — ${one.values[i]} из 100</title></circle>`;
+    });
+  });
+  return `${svg}</svg>`;
+}
+// Три диаграммы — по режиму на каждую: как воспринимаете, вспоминаете, представляете.
+// people — [{ grid, name, tone }]; scores — совпадение по режимам (для сравнения).
+function radars(people, scores) {
+  return `<div class="radars">${MODES.map((m, k) => `<figure class="radars__one"><figcaption><b>${m.name}</b> · ${m.short}${scores ? `<span>совпадение ${scores[k]}%</span>` : ''}</figcaption>
+    ${radar(people.map((x) => ({ values: x.grid.map((row) => row[k]), name: x.name, tone: x.tone })))}</figure>`).join('')}</div>`;
+}
+
+function randomBytes(n) {
+  const bytes = new Uint8Array(n);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else bytes.forEach((_, i) => { bytes[i] = Math.floor(Math.random() * 256); });
+  return bytes;
+}
+const newId = () => [...randomBytes(12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+// Публичный номер паспорта для приглашений — не ключ строки: по нему ничего не перезаписать.
+function pub() {
+  let p = store.get(KEY.pub);
+  if (typeof p !== 'string' || !PUB_RE.test(p)) { p = [...randomBytes(8)].map((b) => B32[b % 32]).join(''); store.set(KEY.pub, p); }
+  return p;
 }
 
 // ── анкета ───────────────────────────────────────────
 export function init() {
   const root = document.querySelector('[data-passport]');
   const counter = document.querySelector('[data-passport-count]');
+  const matchRoot = document.querySelector('[data-match]');
   if (!root) return null;
 
   const draft = store.get(KEY.draft) || {};
-  let answers = Array.isArray(draft.a) && draft.a.length === N ? draft.a.map((v) => (v >= 1 && v <= 5 ? v : 0)) : Array(N).fill(0);
+  let answers = fit(draft.a).map((v) => (v >= 1 && v <= 5 ? v : 0));
   let orient = Array.isArray(draft.o) && draft.o.length === 6 ? draft.o.map((v, i) => (v === 0 || optionOf(i, v) ? v : -1)) : Array(6).fill(-1);
-  let about = Object.assign({ sex: '', seek: '', age: '', contact: '', notify: false }, draft.about || {});
+  const about = { goal: '', sex: '', seek: '', contact: '' };
+  ['goal', 'sex', 'seek', 'contact'].forEach((k) => { if (draft.about && typeof draft.about[k] === 'string') about[k] = draft.about[k]; });
+  let share = store.get(KEY.share) === true;
+  let name = cleanName(store.get(KEY.name));
   let step = 0;
   let opened = Date.now();
-  let open = null;   // принимает ли скрипт паспорта: null — ещё не знаем
+  let open = null;      // отвечает ли скрипт: null — ещё не знаем
+  let accepts = false;  // принимает ли он паспорт этой версии
+  let selfLink = false;
+  let invite = readInvite();
+  let mode = invite && invite.kind === 'friends' ? 'friends' : 'pair';
 
   const save = () => store.set(KEY.draft, { a: answers, o: orient, about });
   const card = document.createElement('div');
   card.className = 'pp';
   root.replaceChildren(card);
+
+  // Пришли по ссылке-приглашению: запоминаем его и убираем код из адресной строки.
+  function readInvite() {
+    if (/[?&]p=/.test(location.search)) {
+      const found = parseInvite(location.search);
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* адрес останется как есть */ }
+      if (found) {
+        const mine = own();
+        if (mine && encode(mine.a, mine.o) === found.code) selfLink = true;
+        else { store.set(KEY.invite, found); return found; }
+      }
+    }
+    const saved = store.get(KEY.invite);
+    return saved && decode(saved.code) ? saved : null;
+  }
 
   // ── счётчик базы ──
   async function loadStats() {
@@ -183,6 +419,7 @@ export function init() {
       const res = await fetch(`${ENDPOINT}?passports=1`);
       const data = await res.json();
       open = !!(data && data.passports);
+      accepts = open && Number(data.v) >= API;
       if (!open) { counter.hidden = true; return; }
       const n = Number(data.count) || 0;
       counter.innerHTML = n
@@ -191,13 +428,15 @@ export function init() {
       if (n >= SHOW_STATS_FROM && data.top) {
         const rows = SENSORS.map((s) => [s.name, Number(data.top[s.key]) || 0]);
         const max = Math.max(1, ...rows.map((r) => r[1]));
-        counter.innerHTML += `<span class="base"><span class="pr__h">Главный датчик у участников</span>${rows.map(([name, v]) =>
-          `<span class="base__row"><span>${name}</span><s><i style="width:${Math.round((v / max) * 100)}%"></i></s><em>${Math.round((v / n) * 100)}%</em></span>`).join('')}</span>`;
+        counter.innerHTML += `<span class="base"><span class="pr__h">Главный датчик у участников</span>${rows.map(([label, v]) =>
+          `<span class="base__row"><span>${label}</span><s><i style="width:${Math.round((v / max) * 100)}%"></i></s><em>${Math.round((v / n) * 100)}%</em></span>`).join('')}</span>`;
       }
       counter.hidden = false;
-      flushPending();
+      await flushPending();
+      syncShare();
     } catch (e) {
       open = false;
+      accepts = false;
       counter.hidden = true;
     }
   }
@@ -208,22 +447,43 @@ export function init() {
     return res.json();
   }
 
-  // Паспорт, заполненный до открытия приёма, уходит сам при следующем визите.
+  // Паспорт, который не успел уйти в базу, уходит сам при следующем визите.
   async function flushPending() {
     const pending = store.get(KEY.pending);
-    if (!pending || !open) return;
+    // Паспорт из ранней версии ждёт, пока человек ответит на новые вопросы.
+    if (!pending || !accepts || digits(pending.a, N).length !== N) return;
+    const body = Object.assign({}, pending, {
+      v: API, a: digits(pending.a, N).join(''), elapsed: Math.max(3000, Number(pending.elapsed) || 0),
+    });
+    delete body.age;
+    if (share && !body.share) { body.share = true; body.pub = pub(); }
     try {
-      const r = await post(Object.assign({}, pending, { elapsed: Math.max(3000, Number(pending.elapsed) || 0) }));
-      if (r && r.ok) { store.del(KEY.pending); store.set(KEY.done, { a: pending.a, o: pending.o, at: Date.now() }); loadStats(); }
+      const r = await post(body);
+      if (r && r.ok) {
+        store.del(KEY.pending);
+        store.set(KEY.done, { a: body.a, o: body.o, sex: body.sex || '', at: Date.now(), shared: !!body.share });
+        loadStats();
+        renderMatch();
+      }
     } catch (e) { /* в следующий раз */ }
   }
 
-  // ── экраны ──
+  // Сравнение включили, когда паспорт уже был в базе: отмечаем это в таблице.
+  async function syncShare() {
+    const done = store.get(KEY.done);
+    const id = store.get(KEY.id);
+    if (!share || !done || done.shared || !accepts || typeof id !== 'string') return;
+    try {
+      const r = await post({ type: 'passport-share', id, pub: pub(), share: true });
+      if (r && r.ok) { done.shared = true; store.set(KEY.done, done); }
+    } catch (e) { /* в следующий раз */ }
+  }
+
+  // ── экраны паспорта ──
   function render(focus = true) {
     if (step === 0) renderStart();
     else if (step <= SENSORS.length) renderSensor(step - 1);
-    else if (step === SENSORS.length + 1) renderSubstances();
-    else if (step === SENSORS.length + 2) renderOrientations();
+    else if (step === SENSORS.length + 1) renderOrientations();
     else if (step === STEPS) renderAbout();
     else renderResult();
     if (focus && step > 0) {
@@ -235,7 +495,7 @@ export function init() {
   }
 
   function progress() {
-    const titles = [...SENSORS.map((s) => s.name), 'Что вы передаёте', 'Ориентации', 'О вас'];
+    const titles = [...SENSORS.map((s) => s.name), 'Ориентации', 'О вас'];
     return `<div class="pp__progress"><p class="pp__step"><b>Шаг ${step} из ${STEPS}</b><span>${titles[step - 1]}</span></p>
       <div class="pp__bar"><i style="width:${Math.round((step / STEPS) * 100)}%"></i></div></div>`;
   }
@@ -252,13 +512,32 @@ export function init() {
       <button type="button" class="btn btn--shine" data-next>${nextLabel}</button></div>`;
   }
 
+  function begin() {
+    opened = Date.now();
+    step = answers.some((v) => v) ? Math.min(firstGap(), STEPS) : 1;
+    render();
+  }
+
   function renderStart() {
+    const old = legacy();
+    if (old) {
+      card.innerHTML = `<div class="pp__start">
+        <p><b>Паспорт стал полнее.</b> Добавились три датчика — «Тело», «Ощущения» и «Смыслы». Ваши прежние ответы сохранены: осталось ответить на 18&nbsp;новых вопросов, около трёх минут.</p>
+        <div class="pp__nav" style="margin-top:4px"><button type="button" class="btn btn--shine" data-upgrade>Дополнить паспорт</button></div></div>`;
+      card.querySelector('[data-upgrade]').addEventListener('click', () => {
+        answers = old.a;
+        orient = old.o.map((v, i) => (v === 0 || optionOf(i, v) ? v : -1));
+        save();
+        begin();
+      });
+      return;
+    }
     const done = store.get(KEY.done);
     const pending = store.get(KEY.pending);
     const started = answers.some((v) => v);
     card.innerHTML = `<div class="pp__start">
       ${done ? '<p>Ваш паспорт уже в базе. Можно посмотреть свой результат или пройти заново.</p>'
-        : pending ? '<p>Ваш паспорт сохранён на этом устройстве и отправится в базу, как только откроется приём.</p>'
+        : pending ? '<p>Ваш паспорт сохранён на этом устройстве и уйдёт в базу сам, когда вы снова зайдёте на сайт.</p>'
           : '<p>Отвечайте как есть, а не как «правильно». Здесь нет хороших и плохих ответов: любое сочетание — вариант нормы.</p>'}
       <div class="pp__nav" style="margin-top:4px">
         <button type="button" class="btn btn--shine" data-begin>${done || pending ? 'Пройти заново' : started ? 'Продолжить' : 'Заполнить паспорт'}</button>
@@ -266,15 +545,15 @@ export function init() {
       </div></div>`;
     card.querySelector('[data-begin]').addEventListener('click', () => {
       if (done || pending) { answers = Array(N).fill(0); orient = Array(6).fill(-1); save(); }
-      opened = Date.now();
-      step = answers.some((v) => v) ? Math.min(firstGap(), STEPS) : 1;
-      render();
+      begin();
     });
     const r = card.querySelector('[data-result]');
     if (r) r.addEventListener('click', () => {
-      const src = done || pending;
-      answers = src.a.split ? src.a.split('').map(Number) : src.a;
-      orient = src.o.split ? src.o.split('').map(Number) : src.o;
+      const mine = own();
+      if (!mine) return;
+      answers = mine.a;
+      orient = mine.o;
+      about.sex = mine.sex;
       step = STEPS + 1;
       render();
     });
@@ -283,8 +562,7 @@ export function init() {
   // Первый шаг, где есть пропуски, — с него и продолжаем.
   function firstGap() {
     for (let s = 0; s < SENSORS.length; s++) if (answers.slice(s * 6, s * 6 + 6).some((v) => !v)) return s + 1;
-    if (answers.slice(30).some((v) => !v)) return SENSORS.length + 1;
-    if (orient.some((v) => v < 0)) return SENSORS.length + 2;
+    if (orient.some((v) => v < 0)) return SENSORS.length + 1;
     return STEPS;
   }
 
@@ -292,21 +570,9 @@ export function init() {
     const sensor = SENSORS[s];
     card.innerHTML = `${progress()}<h3>${sensor.title}</h3>
       <p class="pp__intro">Отвечайте как есть, а не как «правильно». Слабый образ или его отсутствие — вариант нормы, а не поломка.</p>
-      ${MODES.map((mode, m) => `<p class="pp__mode">${mode.name}<span>${mode.hint}</span></p>
-        ${sensor.q[m].map((text, i) => scale(s * 6 + m * 2 + i, text)).join('')}`).join('')}
+      ${MODES.map((m, i) => `<p class="pp__mode">${m.name}<span>${m.hint}</span></p>
+        ${sensor.q[i].map((text, j) => scale(s * 6 + i * 2 + j, text)).join('')}`).join('')}
       ${nav()}`;
-    wireScale(s * 6, s * 6 + 6);
-  }
-
-  function renderSubstances() {
-    card.innerHTML = `${progress()}<h3>Что вы передаёте</h3>
-      <p class="pp__intro">Между людьми передаются три вещества: информация, ресурс и состояние. Что вам ближе — давать или брать?</p>
-      ${SUBSTANCES.map((sub, i) => `<p class="pp__mode">${sub.name}</p>${scale(30 + i * 2, sub.give)}${scale(31 + i * 2, sub.take)}`).join('')}
-      ${nav()}`;
-    wireScale(30, 36);
-  }
-
-  function wireScale(from, to) {
     card.querySelectorAll('.pq input').forEach((input) => input.addEventListener('change', () => {
       const q = Number(input.closest('.pq').dataset.q);
       answers[q] = Number(input.value);
@@ -315,7 +581,7 @@ export function init() {
     }));
     wireNav(() => {
       const missing = [];
-      for (let i = from; i < to; i++) if (!answers[i]) missing.push(i);
+      for (let i = s * 6; i < s * 6 + 6; i++) if (!answers[i]) missing.push(i);
       return missing.map((i) => card.querySelector(`.pq[data-q="${i}"]`));
     });
   }
@@ -338,21 +604,31 @@ export function init() {
   }
 
   function renderAbout() {
+    const radios = (key, options) => options.map(([value, label]) => `<label${value ? '' : ' class="chips__skip"'}><input type="radio" name="${key}" value="${value}"${about[key] === value ? ' checked' : ''}><span>${label}</span></label>`).join('');
     card.innerHTML = `${progress()}<h3>О вас — по желанию</h3>
       <p class="pp__intro">Это поможет будущей свахе. Можно ничего не указывать.</p>
-      ${ABOUT.map((f) => `<fieldset class="pq"><legend>${f.label}</legend><div class="chips">
-        ${f.options.map(([value, label]) => `<label${value ? '' : ' class="chips__skip"'}><input type="radio" name="${f.key}" value="${value}"${about[f.key] === value ? ' checked' : ''}><span>${label}</span></label>`).join('')}
-      </div></fieldset>`).join('')}
+      <fieldset class="pq"><legend>Что ищете</legend><div class="chips">
+        ${GOALS.map(([value, label, hint]) => `<label><input type="checkbox" name="goal" value="${value}"${about.goal.includes(value) ? ' checked' : ''}><span>${label}<small>${hint}</small></span></label>`).join('')}
+      </div></fieldset>
+      <fieldset class="pq"><legend>Я</legend><div class="chips">${radios('sex', SEX)}</div></fieldset>
+      <fieldset class="pq" data-seek${about.goal.includes('r') ? '' : ' hidden'}><legend>Для отношений ищу</legend><div class="chips">${radios('seek', SEEK)}</div></fieldset>
       <label class="pp__field">Контакт для совпадения
         <input type="text" name="contact" maxlength="120" autocomplete="off" placeholder="@telegram, телефон или почта" value="${esc(about.contact)}">
         <small>Напишем, только если найдётся совпадение. Наружу контакт не показываем.</small></label>
       <label class="pp__check" data-consent><input type="checkbox" name="consent"><span>Разрешаю хранить мои ответы, чтобы искать совпадения. Знаю, что могу попросить удалить их, написав автору.</span></label>
+      <label class="pp__check"><input type="checkbox" name="share"${share ? ' checked' : ''}><span>Хочу проверить совместимость с партнёром или другом: дайте мне ссылку-приглашение. Тот, кому я её отправлю, увидит мои датчики и ориентации.</span></label>
       <div class="pp__trap" aria-hidden="true"><label>Сайт <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       ${nav('Сохранить паспорт')}
       <p class="pp__msg" data-msg hidden></p>`;
-    card.querySelectorAll('.chips input').forEach((input) => input.addEventListener('change', () => { about[input.name] = input.value; save(); }));
+    card.querySelectorAll('[name="goal"]').forEach((input) => input.addEventListener('change', () => {
+      about.goal = GOALS.map(([v]) => v).filter((v) => card.querySelector(`[name="goal"][value="${v}"]`).checked).join('');
+      card.querySelector('[data-seek]').hidden = !about.goal.includes('r');
+      save();
+    }));
+    card.querySelectorAll('[name="sex"], [name="seek"]').forEach((input) => input.addEventListener('change', () => { about[input.name] = input.value; save(); }));
     const contact = card.querySelector('[name="contact"]');
     contact.addEventListener('input', () => { about.contact = contact.value; save(); });
+    card.querySelector('[name="share"]').addEventListener('change', (e) => { share = e.target.checked; store.set(KEY.share, share); });
     card.querySelector('[data-back]').addEventListener('click', () => { step -= 1; render(); });
     card.querySelector('[data-next]').addEventListener('click', submit);
   }
@@ -386,16 +662,17 @@ export function init() {
     if (typeof id !== 'string' || !/^[0-9a-f]{24}$/.test(id)) { id = newId(); store.set(KEY.id, id); }
     const contactValue = about.contact.trim().slice(0, 120);
     const payload = {
-      type: 'passport', v: 1, id,
+      type: 'passport', v: API, id,
       a: answers.join(''), o: orient.map((v) => Math.max(0, v)).join(''),
-      sex: about.sex, seek: about.seek, age: about.age,
+      goal: about.goal, sex: about.sex, seek: about.goal.includes('r') ? about.seek : '',
       contact: contactValue, notify: !!contactValue, consent: true,
+      share, pub: share ? pub() : '', ref: invite ? invite.ref : '',
       website: card.querySelector('[name="website"]').value, elapsed: Date.now() - opened,
     };
     if (open === null) await loadStats();
-    if (!open) {
+    if (!accepts) {
       store.set(KEY.pending, payload);
-      finish('Приём паспортов в базу откроется в ближайшие дни. Ваш паспорт сохранён на этом устройстве и отправится сам, когда вы снова зайдёте на сайт.', 'ok');
+      finish('Паспорт сохранён на этом устройстве и уйдёт в базу сам, когда вы снова зайдёте на сайт.', 'ok');
       return;
     }
     button.disabled = true;
@@ -405,19 +682,18 @@ export function init() {
     try {
       const r = await post(payload);
       if (r && r.ok) {
-        store.set(KEY.done, { a: payload.a, o: payload.o, at: Date.now() });
+        store.set(KEY.done, { a: payload.a, o: payload.o, sex: payload.sex, at: Date.now(), shared: share });
         store.del(KEY.pending);
         loadStats();
         finish(r.updated ? 'Паспорт обновлён. Спасибо!' : 'Паспорт в базе. Спасибо!', 'ok');
         return;
       }
-      const why = r && r.error === 'busy' ? 'Сейчас слишком много анкет. Попробуйте через несколько минут.' : 'Не получилось отправить. Попробуйте ещё раз.';
       msg.dataset.state = 'error';
-      msg.textContent = why;
+      msg.textContent = r && r.error === 'busy' ? 'Сейчас слишком много анкет. Попробуйте через несколько минут.' : 'Не получилось отправить. Попробуйте ещё раз.';
     } catch (e) {
       store.set(KEY.pending, payload);
       msg.dataset.state = 'error';
-      msg.textContent = 'Нет связи с базой. Паспорт сохранён на этом устройстве и отправится сам при следующем визите.';
+      msg.textContent = 'Нет связи с базой. Паспорт сохранён на этом устройстве и уйдёт сам при следующем визите.';
     }
     button.disabled = false;
   }
@@ -428,40 +704,225 @@ export function init() {
     store.del(KEY.draft);
     step = STEPS + 1;
     render();
+    renderMatch();
   }
 
   function renderResult() {
     const p = profile(answers);
     const names = p.top.map((i) => SENSORS[i].name);
-    const main = names.length === 1 ? `Ваш главный датчик&nbsp;— <em>${names[0]}</em>` : `Ваши главные датчики&nbsp;— <em>${names.slice(0, -1).join(', ')} и ${names[names.length - 1]}</em>`;
+    const main = names.length === 1 ? `Ваш главный датчик&nbsp;— <em>${names[0]}</em>` : `Ваши главные датчики&nbsp;— <em>${list(names)}</em>`;
     const code = orient.map((v, i) => (v > 0 && optionOf(i, v) ? optionOf(i, v)[1] : '—')).join('·');
     card.innerHTML = `<div class="pr">
       <div><p class="pr__h">Ваш когнитивный паспорт</p><h3 class="pr__main">${main}.</h3>
         <p class="pp__intro">Сильнее всего у вас режим «${MODES[p.bestMode].name}» — ${MODES[p.bestMode].hint}.</p></div>
+      <div><p class="pr__h">Ваши датчики в трёх режимах</p>${radars([{ grid: p.grid, name: 'Вы', tone: tone(about.sex, 'a') }])}</div>
       <div><p class="pr__h">Датчики и режимы</p><div class="pr__grid" role="table" aria-label="Датчики по режимам, от 0 до 100">
         <span role="columnheader"></span>${MODES.map((m) => `<span role="columnheader">${m.name}</span>`).join('')}
         ${SENSORS.map((s, i) => `<b role="rowheader"${p.top.includes(i) ? ' class="is-top"' : ''}>${s.name}</b>${p.grid[i].map((v) =>
           `<i role="cell" style="--a:${(0.08 + (v / 100) * 0.62).toFixed(2)}">${v}</i>`).join('')}`).join('')}
       </div></div>
-      <div><p class="pr__h">Что вы передаёте</p><div class="pr__bars">
-        ${p.flow.map((f, i) => `<div class="pr__bar"><span>${SUBSTANCES[i].name}</span><s title="Давать: ${f.give} из 5"><i style="width:${f.give * 20}%"></i></s><s title="Брать: ${f.take} из 5"><i style="width:${f.take * 20}%"></i></s></div>`).join('')}
-        <p class="pr__legend"><span>давать</span><span>брать</span></p></div></div>
       <div><p class="pr__h">Ориентации · код <span class="pr__code">${code}</span></p><ul class="pr__orient">
         ${ORIENTATIONS.map((o, i) => `<li>${o.name}: <b>${orient[i] > 0 && optionOf(i, orient[i]) ? esc(optionOf(i, orient[i])[2]) : '—'}</b></li>`).join('')}</ul></div>
       ${finalNote ? `<p class="pp__msg" data-state="${finalNote.state}">${esc(finalNote.text)}</p>` : ''}
       <div class="pp__nav"><button type="button" class="btn btn--line" data-again>Пройти заново</button>
-        <a class="btn btn--shine" href="#books">Почитать о любви</a></div>
+        <a class="btn btn--shine" href="#match">${invite ? 'Смотреть совместимость ↓' : 'Проверить совместимость ↓'}</a></div>
     </div>`;
     finalNote = null;
     card.querySelector('[data-again]').addEventListener('click', () => {
       answers = Array(N).fill(0); orient = Array(6).fill(-1); save();
-      opened = Date.now();
-      step = 1;
-      render();
+      begin();
     });
   }
 
+  // ── совместимость ──
+  const base = () => (document.body.dataset.page ? `${location.origin}/love/` : `${location.origin}${location.pathname}`);
+  const kind = () => {
+    const k = store.get(KEY.kind);
+    if (k === 'pair' || k === 'friends') return k;
+    return about.goal === 'f' ? 'friends' : 'pair';
+  };
+  // Ответная ссылка — того же вида, что приглашение: пара так пара, друзья так друзья.
+  const linkKind = () => (invite ? invite.kind : kind());
+  function inviteLink(code) {
+    const sex = (own() || {}).sex;
+    const params = `p=${code}&r=${pub()}${linkKind() === 'friends' ? '&g=f' : ''}${sex ? `&s=${sex}` : ''}${name ? `&n=${encodeURIComponent(name)}` : ''}`;
+    return `${base()}?${params}#match`;
+  }
+  function inviteText(code) {
+    const what = linkKind() === 'friends' ? 'насколько мы совпадаем как друзья' : 'насколько мы совместимы';
+    return `Мой когнитивный паспорт готов. Заполни свой — и посмотрим, ${what}. Мой код: ${fmt(code)}`;
+  }
+
+  function compareView(mine, other) {
+    const c = compare(mine, other, mode);
+    const who = invite.name || 'партнёр';
+    const toneA = tone(mine.sex, 'a');
+    const toneB = tone(invite.sex, 'b');
+    const row = (r) => {
+      if (r.state === 'same') return `<li class="is-same"><i>✓</i><span>${r.name}: <b>${esc(r.me)}</b> — у обоих</span></li>`;
+      if (r.state === 'diff') return `<li class="is-diff"><i>≠</i><span>${r.name}: вы — <b>${esc(r.me)}</b>, ${esc(who)} — <b>${esc(r.other)}</b></span></li>`;
+      if (r.state === 'off') return `<li class="is-off"><i>·</i><span>${r.name}: для дружбы не учитываем</span></li>`;
+      return `<li><i>—</i><span>${r.name}: не сравнить, кто-то не захотел отвечать</span></li>`;
+    };
+    return `<div class="cmp" data-cmp>
+      <div class="cmp__top"><p class="pr__h">Вы и ${esc(who)}</p>
+        <div class="chips cmp__mode" role="radiogroup" aria-label="Как сравнивать">
+          <label><input type="radio" name="cmpmode" value="pair"${mode === 'pair' ? ' checked' : ''}><span>Как пара</span></label>
+          <label><input type="radio" name="cmpmode" value="friends"${mode === 'friends' ? ' checked' : ''}><span>Как друзья</span></label>
+        </div></div>
+      <div><p class="cmp__score"><b>${c.total}%</b><span>${mode === 'friends' ? 'совпадение как друзей' : 'совместимость'}</span></p>
+        <p class="cmp__parts"><span>Восприятие: <b>${c.perception}%</b></span><span>Ориентации: <b>${c.asked ? `${c.same} из ${c.asked}` : 'не с чем сравнить'}</b></span></p></div>
+      <div><p class="pr__h">Датчики: как воспринимаете, вспоминаете и представляете</p>
+        <p class="cmp__legend"><span class="radar--${toneA}">вы</span><span class="radar--${toneB} is-second">${esc(who)}</span></p>
+        ${radars([{ grid: c.grids[0], name: 'Вы', tone: toneA }, { grid: c.grids[1], name: who, tone: toneB }], c.byMode)}
+        <details class="cmp__table"><summary>Цифры по датчикам</summary><table><tr><th>Датчик</th>${MODES.map((m) => `<th>${m.name}</th>`).join('')}</tr>
+          ${SENSORS.map((x, i) => `<tr><td>${x.name}</td>${MODES.map((_, k) => `<td>${c.grids[0][i][k]} · ${c.grids[1][i][k]}</td>`).join('')}</tr>`).join('')}</table>
+          <p>Первое число — ваше, второе — ${esc(who)}. От 0 до 100.</p></details></div>
+      <ul class="cmp__notes">${notes(c, who).map((t) => `<li>${t}</li>`).join('')}</ul>
+      <div><p class="pr__h">Ориентации</p><ul class="cmp__orient">${c.orient.map(row).join('')}</ul></div>
+      <p class="cmp__foot">Совпадение не выбирают. Оно показывает, где вам будет легко, а где придётся договариваться. Это карта, а не приговор.</p>
+    </div>`;
+  }
+
+  function shareView(mine) {
+    const code = encode(mine.a, mine.o);
+    const who = invite ? invite.name || 'партнёр' : '';
+    const lead = invite
+      ? `Отправьте свою ссылку в ответ — тогда сравнение увидит и ${esc(who)}.`
+      : 'Отправьте ссылку-приглашение со своим кодом партнёру или другу. Он заполнит свой паспорт по ссылке и сразу увидит совпадение, а вы — когда откроете ссылку, которую он пришлёт в ответ.';
+    if (!share) {
+      return `<div class="mt__block"><p class="pr__h">${invite ? 'Ответная ссылка' : 'Ваше приглашение'}</p><p>${lead}</p>
+        <label class="pp__check" data-share-check><input type="checkbox" name="mshare"><span>Сохранить мой паспорт в базе для сравнения. Тот, кому я отправлю ссылку, увидит мои датчики и ориентации.</span></label>
+        <div><button type="button" class="btn btn--shine" data-share-on>Получить ссылку-приглашение</button></div></div>`;
+    }
+    const link = inviteLink(code);
+    const text = inviteText(code);
+    return `<div class="mt__block"><p class="pr__h">${invite ? 'Ответная ссылка' : 'Ваше приглашение'}</p><p>${lead}</p>
+      <p class="mt__code">Ваш код: <b>${fmt(code)}</b></p>
+      ${invite ? '' : `<fieldset class="pq mt__kind"><legend>Кого приглашаете</legend><div class="chips">
+        <label><input type="radio" name="kind" value="pair"${kind() === 'pair' ? ' checked' : ''}><span>Партнёра</span></label>
+        <label><input type="radio" name="kind" value="friends"${kind() === 'friends' ? ' checked' : ''}><span>Друга</span></label></div></fieldset>`}
+      <label class="pp__field">Как подписать приглашение (по желанию)
+        <input type="text" name="invname" maxlength="24" autocomplete="off" placeholder="Ваше имя" value="${esc(name)}"></label>
+      <input class="mt__link" type="text" readonly value="${esc(link)}" aria-label="Ссылка-приглашение" data-link>
+      <div class="mt__share">
+        ${navigator.share ? '<button type="button" class="btn btn--shine" data-act="share">Поделиться</button>' : ''}
+        <button type="button" class="btn ${navigator.share ? 'btn--line' : 'btn--shine'}" data-act="copy">Скопировать приглашение</button>
+        <a class="btn btn--line" data-act="tg" href="https://t.me/share/url?url=${encodeURIComponent(link)}&amp;text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Telegram</a>
+        <a class="btn btn--line" data-act="wa" href="https://wa.me/?text=${encodeURIComponent(`${text}\n${link}`)}" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+      <p class="mt__done" data-copied hidden>Приглашение скопировано — вставьте его в любой мессенджер.</p>
+      <p class="mt__fine">В ссылке и коде — ваши ответы. Отправляйте их только тем, с кем хотите сравниться.</p></div>`;
+  }
+
+  function renderMatch() {
+    if (!matchRoot) return;
+    const mine = own();
+    const other = invite ? decode(invite.code) : null;
+    let html = '';
+    if (selfLink) html += '<p class="pp__msg" data-state="ok">Это ваша собственная ссылка. Отправьте её партнёру или другу, а сами откройте ссылку, которую пришлют в ответ.</p>';
+    if (invite && other && !mine) {
+      const what = invite.kind === 'friends' ? 'проверить, насколько вы совпадаете как друзья' : 'проверить совместимость';
+      html += `<div class="mt__invite"><p><b>${invite.name ? `${esc(invite.name)} приглашает вас` : 'Вас пригласили'} ${what}.</b></p>
+        <p>Код приглашения: ${fmt(invite.code)}. Заполните свой паспорт — 48&nbsp;вопросов и&nbsp;6&nbsp;ориентаций, около 8&nbsp;минут, — и сразу увидите, где вы совпадаете.</p>
+        <div><button type="button" class="btn btn--shine" data-fill>Заполнить паспорт</button></div></div>`;
+    }
+    if (!mine && !invite) {
+      html += `<div class="mt__block"><p class="pr__h">Шаг 1</p><p>${legacy() ? 'Сначала дополните свой паспорт: добавились три датчика, это 18&nbsp;новых вопросов.' : 'Сначала заполните свой паспорт: 48&nbsp;вопросов и&nbsp;6&nbsp;ориентаций, около 8&nbsp;минут.'}</p>
+        <div><button type="button" class="btn btn--shine" data-fill>Заполнить паспорт</button></div></div>`;
+    }
+    if (mine && other) html += compareView(mine, other);
+    if (mine) html += shareView(mine);
+    html += `<div class="mt__block mt__sep"><p class="pr__h">${mine ? 'Есть код или ссылка от партнёра?' : 'Уже есть код партнёра?'}</p>
+      <form class="mt__row" data-code-form><input class="mt__link" type="text" name="code" autocomplete="off" placeholder="Вставьте код или ссылку" aria-label="Код или ссылка партнёра">
+        <button type="submit" class="btn btn--line">${mine ? 'Сравнить' : 'Сохранить'}</button></form>
+      <p class="pp__msg" data-code-msg hidden></p>
+      ${invite ? '<div><button type="button" class="mt__clear" data-clear>Убрать это сравнение</button></div>' : ''}</div>`;
+    const box = document.createElement('div');
+    box.className = 'pp mt';
+    box.innerHTML = html;
+    matchRoot.replaceChildren(box);
+    wireMatch(box, mine);
+  }
+
+  function wireMatch(box, mine) {
+    box.querySelectorAll('[data-fill]').forEach((b) => b.addEventListener('click', () => {
+      if (!share) { share = true; store.set(KEY.share, true); }
+      const old = legacy();
+      if (old && step === 0) { answers = old.a; orient = old.o.map((v, i) => (v === 0 || optionOf(i, v) ? v : -1)); save(); }
+      if (step === 0) begin();
+      else document.getElementById('passport').scrollIntoView({ block: 'start' });
+    }));
+    box.querySelectorAll('[name="cmpmode"]').forEach((input) => input.addEventListener('change', () => {
+      mode = input.value === 'friends' ? 'friends' : 'pair';
+      renderMatch();
+    }));
+    const on = box.querySelector('[data-share-on]');
+    if (on) on.addEventListener('click', () => {
+      const check = box.querySelector('[name="mshare"]');
+      if (!check.checked) { box.querySelector('[data-share-check]').classList.add('is-missing'); check.focus(); return; }
+      share = true;
+      store.set(KEY.share, true);
+      const pending = store.get(KEY.pending);
+      if (pending) { pending.share = true; pending.pub = pub(); store.set(KEY.pending, pending); }
+      syncShare();
+      renderMatch();
+    });
+    box.querySelectorAll('[name="kind"]').forEach((input) => input.addEventListener('change', () => { store.set(KEY.kind, input.value); refreshLink(box, mine); }));
+    const nameInput = box.querySelector('[name="invname"]');
+    if (nameInput) nameInput.addEventListener('input', () => { name = cleanName(nameInput.value); store.set(KEY.name, name); refreshLink(box, mine); });
+    box.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', async (e) => {
+      const code = encode(mine.a, mine.o);
+      const link = inviteLink(code);
+      const text = inviteText(code);
+      if (el.dataset.act === 'share') {
+        e.preventDefault();
+        try { await navigator.share({ title: 'Проверим совместимость?', text, url: link }); } catch (err) { /* передумали */ }
+      } else if (el.dataset.act === 'copy') {
+        e.preventDefault();
+        const done = await copy(`${text}\n${link}`, box.querySelector('[data-link]'));
+        const note = box.querySelector('[data-copied]');
+        note.hidden = false;
+        note.textContent = done ? 'Приглашение скопировано — вставьте его в любой мессенджер.' : 'Скопируйте ссылку из поля выше.';
+      }
+    }));
+    box.querySelector('[data-code-form]').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const msg = box.querySelector('[data-code-msg]');
+      const found = parseInvite(e.target.elements.code.value);
+      msg.hidden = false;
+      msg.dataset.state = 'error';
+      if (!found) { msg.textContent = 'Код не распознан. Проверьте, что скопировали его целиком: 28 знаков или ссылку.'; return; }
+      if (mine && found.code === encode(mine.a, mine.o)) { msg.textContent = 'Это ваш собственный код. Нужен код партнёра или друга.'; return; }
+      invite = found;
+      selfLink = false;
+      mode = found.kind === 'friends' ? 'friends' : mode;
+      store.set(KEY.invite, found);
+      renderMatch();
+      const cmp = matchRoot.querySelector('[data-cmp]') || matchRoot;
+      cmp.scrollIntoView({ block: 'start' });
+    });
+    const clear = box.querySelector('[data-clear]');
+    if (clear) clear.addEventListener('click', () => { invite = null; store.del(KEY.invite); renderMatch(); });
+  }
+
+  function refreshLink(box, mine) {
+    const code = encode(mine.a, mine.o);
+    const link = inviteLink(code);
+    const text = inviteText(code);
+    box.querySelector('[data-link]').value = link;
+    box.querySelector('[data-act="tg"]').href = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+    box.querySelector('[data-act="wa"]').href = `https://wa.me/?text=${encodeURIComponent(`${text}\n${link}`)}`;
+  }
+
+  async function copy(text, field) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* старый браузер */ }
+    if (field) { field.focus(); field.select(); }
+    try { return document.execCommand('copy'); } catch (e) { return false; }
+  }
+
   render(false);
+  renderMatch();
   loadStats();
   return { profile };
 }
