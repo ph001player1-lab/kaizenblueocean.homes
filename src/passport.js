@@ -28,11 +28,19 @@ const SCALES = {
   freq: ['Никогда', 'Редко', 'Иногда', 'Часто', 'Почти всегда'],
   ease: ['Не получается', 'С трудом', 'Получается', 'Легко', 'Очень легко'],
 };
+// Значки режимов: память — часы со стрелкой назад, сейчас — песочные часы, воображение — планета с искрой.
+const ICON = (d) => `<svg class="mode-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;
+// Порядок в массиве — порядок ответов в коде паспорта; менять нельзя. Показываем по TIMELINE.
 const MODES = [
-  { name: 'Сейчас', short: 'как воспринимаете', hint: 'как датчик ловит то, что происходит прямо сейчас' },
-  { name: 'Память', short: 'как вспоминаете', hint: 'как вы достаёте из головы то, что уже было' },
-  { name: 'Воображение', short: 'как представляете', hint: 'можете ли вы создать в голове то, чего ещё не было' },
+  { key: 'now', name: 'Сейчас', when: 'настоящее', short: 'как воспринимаете', hint: 'как датчик ловит то, что происходит прямо сейчас',
+    icon: ICON('<path d="M6.5 3h11M6.5 21h11"/><path d="M8 3v2.5c0 2.6 4 4.4 4 6.5s-4 3.9-4 6.5V21M16 3v2.5c0 2.6-4 4.4-4 6.5s4 3.9 4 6.5V21"/><path class="mode-ico__sand" d="M9.6 19.2 12 16.6l2.4 2.6z"/>') },
+  { key: 'past', name: 'Память', when: 'прошлое', short: 'как вспоминаете', hint: 'как вы достаёте из головы то, что уже было',
+    icon: ICON('<path d="M3.6 12.5a8.5 8.5 0 1 0 2.6-6.6"/><path d="M5.2 3.4v3.6h3.6"/><path d="M12 7.6V12l3 2"/>') },
+  { key: 'dream', name: 'Воображение', when: 'возможное будущее', short: 'как представляете', hint: 'можете ли вы создать в голове то, чего ещё не было',
+    icon: ICON('<circle cx="10.5" cy="13.5" r="5"/><path d="M3.2 17.6c-.9 1.7 2.9 1.4 7.3-1.1s7.4-5.9 6.5-7.6c-.4-.8-1.8-.8-3.7-.2"/><path d="M19 2.6v4.2M16.9 4.7h4.2"/>') },
 ];
+// Шкала времени: прошлое → настоящее → возможное будущее.
+const TIMELINE = [1, 0, 2];
 
 // Пять датчиков из фильма. В каждом режиме — два вопроса: {t: текст, s: шкала} или {t, o: свои варианты}.
 export const SENSORS = [
@@ -350,11 +358,14 @@ function radar(series) {
   });
   return `${svg}</svg>`;
 }
-// Три диаграммы — по режиму на каждую: как воспринимаете, вспоминаете, представляете.
+// Три диаграммы по шкале времени: память (прошлое), сейчас, воображение (возможное будущее).
 // people — [{ grid, name, tone }]; scores — совпадение по режимам (для сравнения).
 function radars(people, scores) {
-  return `<div class="radars">${MODES.map((m, k) => `<figure class="radars__one"><figcaption><b>${m.name}</b> · ${m.short}${scores ? `<span>совпадение ${scores[k]}%</span>` : ''}</figcaption>
-    ${radar(people.map((x) => ({ values: x.grid.map((row) => row[k]), name: x.name, tone: x.tone })))}</figure>`).join('')}</div>`;
+  return `<div class="radars">${TIMELINE.map((k) => {
+    const m = MODES[k];
+    return `<figure class="radars__one radars__one--${m.key}"><figcaption>${m.icon}<b>${m.name}</b><em>${m.short}</em>${scores ? `<span>совпадение ${scores[k]}%</span>` : ''}</figcaption>
+    ${radar(people.map((x) => ({ values: x.grid.map((row) => row[k]), name: x.name, tone: x.tone })))}</figure>`;
+  }).join('')}</div>`;
 }
 
 function randomBytes(n) {
@@ -570,7 +581,7 @@ export function init() {
     const sensor = SENSORS[s];
     card.innerHTML = `${progress()}<h3>${sensor.title}</h3>
       <p class="pp__intro">Отвечайте как есть, а не как «правильно». Слабый образ или его отсутствие — вариант нормы, а не поломка.</p>
-      ${MODES.map((m, i) => `<p class="pp__mode">${m.name}<span>${m.hint}</span></p>
+      ${TIMELINE.map((i) => `<p class="pp__mode pp__mode--${MODES[i].key}">${MODES[i].icon}${MODES[i].name}<span>${MODES[i].hint}</span></p>
         ${sensor.q[i].map((text, j) => scale(s * 6 + i * 2 + j, text)).join('')}`).join('')}
       ${nav()}`;
     card.querySelectorAll('.pq input').forEach((input) => input.addEventListener('change', () => {
@@ -711,15 +722,21 @@ export function init() {
     const p = profile(answers);
     const names = p.top.map((i) => SENSORS[i].name);
     const main = names.length === 1 ? `Ваш главный датчик&nbsp;— <em>${names[0]}</em>` : `Ваши главные датчики&nbsp;— <em>${list(names)}</em>`;
-    const code = orient.map((v, i) => (v > 0 && optionOf(i, v) ? optionOf(i, v)[1] : '—')).join('·');
+    const code = orient.map((v, i) => (v > 0 && optionOf(i, v) ? optionOf(i, v)[1] : '—')).join('·<wbr>');
     card.innerHTML = `<div class="pr">
       <div><p class="pr__h">Ваш когнитивный паспорт</p><h3 class="pr__main">${main}.</h3>
         <p class="pp__intro">Сильнее всего у вас режим «${MODES[p.bestMode].name}» — ${MODES[p.bestMode].hint}.</p></div>
       <div><p class="pr__h">Ваши датчики в трёх режимах</p>${radars([{ grid: p.grid, name: 'Вы', tone: tone(about.sex, 'a') }])}</div>
-      <div><p class="pr__h">Датчики и режимы</p><div class="pr__grid" role="table" aria-label="Датчики по режимам, от 0 до 100">
-        <span role="columnheader"></span>${MODES.map((m) => `<span role="columnheader">${m.name}</span>`).join('')}
-        ${SENSORS.map((s, i) => `<b role="rowheader"${p.top.includes(i) ? ' class="is-top"' : ''}>${s.name}</b>${p.grid[i].map((v) =>
-          `<i role="cell" style="--a:${(0.08 + (v / 100) * 0.62).toFixed(2)}">${v}</i>`).join('')}`).join('')}
+      <div><p class="pr__h">Ваши заводские настройки</p>
+        <p class="pr__lead">Так вы устроены сейчас: каждая шкала — от&nbsp;0 до&nbsp;100. Любую настройку можно прокачать, как мышцы в&nbsp;спортзале: это требует времени и&nbsp;усилий, и&nbsp;решать вам. А&nbsp;можно уже сейчас искать тех, с&nbsp;кем вам с&nbsp;такими настройками будет хорошо звучать вместе&nbsp;— в&nbsp;паре, в&nbsp;дружбе, в&nbsp;союзе.</p>
+        <div class="pr__grid" role="table" aria-label="Заводские настройки: датчики по режимам, от 0 до 100">
+        <span role="columnheader"></span>${TIMELINE.map((k) => `<span role="columnheader" class="pr__mh pr__mh--${MODES[k].key}">${MODES[k].icon}<b>${MODES[k].name}</b><small>${MODES[k].when}</small></span>`).join('')}
+        <s class="pr__time" aria-hidden="true"></s>
+        ${SENSORS.map((s, i) => `<b role="rowheader"${p.top.includes(i) ? ' class="is-top"' : ''}>${s.short
+          ? `<span class="pr__full">${s.name}</span><span class="pr__short">${s.short}</span>` : s.name}</b>${TIMELINE.map((k) => {
+          const v = p.grid[i][k];
+          return `<i role="cell" class="f-${MODES[k].key}${v >= 50 ? ' is-hi' : ''}" style="--v:${v}%"><span>${v}</span></i>`;
+        }).join('')}`).join('')}
       </div></div>
       <div><p class="pr__h">Ориентации · код <span class="pr__code">${code}</span></p><ul class="pr__orient">
         ${ORIENTATIONS.map((o, i) => `<li>${o.name}: <b>${orient[i] > 0 && optionOf(i, orient[i]) ? esc(optionOf(i, orient[i])[2]) : '—'}</b></li>`).join('')}</ul></div>
@@ -772,11 +789,11 @@ export function init() {
         </div></div>
       <div><p class="cmp__score"><b>${c.total}%</b><span>${mode === 'friends' ? 'совпадение как друзей' : 'совместимость'}</span></p>
         <p class="cmp__parts"><span>Восприятие: <b>${c.perception}%</b></span><span>Ориентации: <b>${c.asked ? `${c.same} из ${c.asked}` : 'не с чем сравнить'}</b></span></p></div>
-      <div><p class="pr__h">Датчики: как воспринимаете, вспоминаете и представляете</p>
+      <div><p class="pr__h">Датчики: как вспоминаете, воспринимаете и представляете</p>
         <p class="cmp__legend"><span class="radar--${toneA}">вы</span><span class="radar--${toneB} is-second">${esc(who)}</span></p>
         ${radars([{ grid: c.grids[0], name: 'Вы', tone: toneA }, { grid: c.grids[1], name: who, tone: toneB }], c.byMode)}
-        <details class="cmp__table"><summary>Цифры по датчикам</summary><table><tr><th>Датчик</th>${MODES.map((m) => `<th>${m.name}</th>`).join('')}</tr>
-          ${SENSORS.map((x, i) => `<tr><td>${x.name}</td>${MODES.map((_, k) => `<td>${c.grids[0][i][k]} · ${c.grids[1][i][k]}</td>`).join('')}</tr>`).join('')}</table>
+        <details class="cmp__table"><summary>Цифры по датчикам</summary><table><tr><th>Датчик</th>${TIMELINE.map((k) => `<th>${MODES[k].name}</th>`).join('')}</tr>
+          ${SENSORS.map((x, i) => `<tr><td>${x.name}</td>${TIMELINE.map((k) => `<td>${c.grids[0][i][k]} · ${c.grids[1][i][k]}</td>`).join('')}</tr>`).join('')}</table>
           <p>Первое число — ваше, второе — ${esc(who)}. От 0 до 100.</p></details></div>
       <ul class="cmp__notes">${notes(c, who).map((t) => `<li>${t}</li>`).join('')}</ul>
       <div><p class="pr__h">Ориентации</p><ul class="cmp__orient">${c.orient.map(row).join('')}</ul></div>

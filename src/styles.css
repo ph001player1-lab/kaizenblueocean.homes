@@ -430,6 +430,8 @@ p { margin: 0; }
 .pp__intro { color: var(--muted); margin-top: 6px; }
 .pp__mode { margin: 22px 0 2px; font: 600 11px/1.4 var(--text); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-hi); }
 .pp__mode span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--dim); font-size: 13px; margin-left: 6px; }
+.pp__mode[class*='pp__mode--'] { color: var(--m-soft); }
+.pp__mode .mode-ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 7px; }
 .pq { border: 0; margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .pq legend { padding: 0; margin-bottom: 10px; font-size: 16px; color: var(--paper); }
 .pq.is-missing legend { color: var(--fever); }
@@ -477,11 +479,83 @@ p { margin: 0; }
 .pr__grid > span { padding: 6px 4px; color: var(--dim); text-align: center; }
 .pr__grid > span:first-child { text-align: left; }
 .pr__grid > b { padding: 6px 0; font-weight: 500; color: var(--paper); }
-.pr__grid > i {
-  font-style: normal; display: grid; place-items: center; min-height: 38px; border-radius: 8px;
-  background: rgba(108, 245, 223, var(--a)); color: var(--paper); font-weight: 600; font-variant-numeric: tabular-nums;
+/* Режимы по шкале времени — у каждого свой цвет и значок:
+   память — прошлое, чёрно-белая плёнка; сейчас — бирюзовый живой свет;
+   воображение — возможное будущее, переливы «мультивселенной» и звёзды там, где ещё пусто. */
+.f-now, .pr__mh--now, .pp__mode--now, .radars__one--now {
+  --m: var(--love); --m-soft: var(--love-soft); --m-edge: rgba(108, 245, 223, 0.18);
+  --m-fill: linear-gradient(90deg, rgba(108, 245, 223, 0.1), rgba(108, 245, 223, 0.8));
+  --m-track: linear-gradient(transparent, transparent);
+  --m-knob: #eafffb; --m-glow: rgba(108, 245, 223, 0.9); --m-ring: rgba(108, 245, 223, 0.2);
 }
+.f-past, .pr__mh--past, .pp__mode--past, .radars__one--past {
+  --m: #d6d8d9; --m-soft: #c4c6c7; --m-edge: rgba(220, 222, 224, 0.16);
+  --m-fill: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(206, 209, 211, 0.55));
+  --m-track: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 3px);
+  --m-knob: #f4f4f4; --m-glow: rgba(255, 255, 255, 0.3); --m-ring: rgba(220, 222, 224, 0.16);
+}
+.f-dream, .pr__mh--dream, .pp__mode--dream, .radars__one--dream {
+  --m: #b9a0ff; --m-soft: #c9b6ff; --m-edge: rgba(170, 132, 255, 0.24);
+  --m-fill: linear-gradient(90deg, rgba(108, 86, 255, 0.14), rgba(158, 116, 255, 0.62) 58%, rgba(118, 206, 255, 0.86));
+  --m-track: radial-gradient(1.2px 1.2px at 14% 28%, rgba(255, 255, 255, 0.75), transparent),
+    radial-gradient(1px 1px at 33% 74%, rgba(214, 196, 255, 0.7), transparent),
+    radial-gradient(1.6px 1.6px at 52% 34%, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1px 1px at 71% 68%, rgba(190, 230, 255, 0.75), transparent),
+    radial-gradient(1.4px 1.4px at 88% 30%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(120% 140% at 100% 50%, rgba(120, 90, 255, 0.12), transparent 70%);
+  --m-knob: #f3edff; --m-glow: rgba(170, 130, 255, 0.95); --m-ring: rgba(176, 140, 255, 0.24);
+}
+.mode-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--m, currentColor); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mode-ico__sand { fill: var(--m); stroke: none; }
+
+/* Клетка — шкала-«фейдер» от 0 до 100: заливка до значения, риски на 25/50/75 и ползунок.
+   Цифра едет вместе с ползунком: до 50 — справа от него, от 50 — внутри заливки. */
+.pr__grid > i {
+  position: relative; display: block; min-height: 38px; border-radius: 8px; overflow: hidden;
+  font-style: normal; color: var(--paper); font-weight: 600; font-variant-numeric: tabular-nums;
+  background:
+    var(--m-track),
+    linear-gradient(90deg, transparent calc(25% - 1px), rgba(255, 241, 210, 0.1) 0 25%, transparent 0 calc(50% - 1px),
+      rgba(255, 241, 210, 0.1) 0 50%, transparent 0 calc(75% - 1px), rgba(255, 241, 210, 0.1) 0 75%, transparent 0),
+    rgba(255, 241, 210, 0.04);
+  box-shadow: inset 0 0 0 1px var(--m-edge);
+}
+.pr__grid > i::before {
+  content: ''; position: absolute; inset: 0;
+  background: var(--m-fill);
+  clip-path: inset(0 calc(100% - var(--v)) 0 0);
+}
+.pr__grid > i::after {
+  content: ''; position: absolute; top: 6px; bottom: 6px; width: 3px; border-radius: 2px;
+  left: clamp(0px, calc(var(--v) - 3px), calc(100% - 3px));
+  background: var(--m-knob); box-shadow: 0 0 8px var(--m-glow);
+}
+.pr__grid > i.f-now::after { animation: pr-now 2.4s ease-in-out infinite; }
+@keyframes pr-now { 50% { box-shadow: 0 0 2px var(--m-glow); } }
+@media (prefers-reduced-motion: reduce) { .pr__grid > i.f-now::after { animation: none; } }
+.pr__grid > i span {
+  position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); left: calc(var(--v) + 7px);
+  color: var(--muted); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.pr__grid > i.is-hi span { left: auto; right: calc(100% - var(--v) + 9px); color: var(--paper); }
+.pr__grid > i.f-past span { color: #e4e4e4; }
+
+/* Шапка столбцов: значок, режим, время — и стрелка времени под ними. */
+.pr__grid > .pr__mh { display: grid; justify-items: center; gap: 2px; padding: 4px 2px 2px; }
+.pr__mh b { color: var(--m-soft); font-weight: 600; font-size: 13px; }
+.pr__mh small { color: var(--dim); font-size: 11px; line-height: 1.2; }
+.pr__time {
+  grid-column: 2 / -1; position: relative; height: 2px; margin: 0 8px 6px 4px; text-decoration: none;
+  background: linear-gradient(90deg, rgba(214, 216, 217, 0.55), var(--love) 50%, #a98bff);
+}
+.pr__time::after {
+  content: ''; position: absolute; right: -8px; top: -4px;
+  border: 5px solid transparent; border-left: 8px solid #a98bff;
+}
+.pr__short { display: none; }
 .pr__grid > b.is-top { color: var(--love); }
+.pr__lead { max-width: 42rem; margin: 0 0 12px; font-size: 14.5px; line-height: 1.55; color: var(--muted); }
 .pr__h { font: 600 11px/1.4 var(--text); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-hi); margin-bottom: 8px; }
 .pr__bars { display: grid; gap: 8px; }
 .pr__bar { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
@@ -495,7 +569,12 @@ p { margin: 0; }
 .pr__orient b { color: var(--paper); font-weight: 500; }
 .pr__code { font: 400 1.4rem/1 var(--serif); color: var(--gold-hi); letter-spacing: 0.12em; }
 @media (max-width: 520px) {
-  .pr__grid { grid-template-columns: minmax(5.6rem, auto) repeat(3, minmax(0, 1fr)); font-size: 12px; }
+  .pr__grid { grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 4px 3px; font-size: 12px; }
+  .pr__grid > span { padding: 6px 0; font-size: 11px; }
+  .pr__mh small { display: none; }
+  .pr__mh b { font-size: 11px; letter-spacing: -0.01em; }
+  .pr__full { display: none; }
+  .pr__short { display: inline; }
   .pr__bar { grid-template-columns: 6.2rem minmax(0, 1fr) minmax(0, 1fr); }
 }
 
@@ -522,9 +601,26 @@ p { margin: 0; }
 .radar__dot { fill: var(--tone); stroke: var(--ink-3); stroke-width: 2; }
 .radars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .radars__one { margin: 0; min-width: 0; display: grid; gap: 4px; align-content: start; }
-.radars__one figcaption { text-align: center; font-size: 13px; color: var(--dim); }
-.radars__one figcaption b { color: var(--paper); font-weight: 600; }
-.radars__one figcaption span { display: block; color: var(--love-soft); font-size: 13px; }
+.radars__one figcaption { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 6px; text-align: center; font-size: 13px; color: var(--dim); }
+.radars__one figcaption b { color: var(--m-soft, var(--paper)); font-weight: 600; }
+.radars__one figcaption em { flex-basis: 100%; font-style: normal; }
+.radars__one figcaption span { flex-basis: 100%; color: var(--love-soft); font-size: 13px; }
+/* Карточка режима: память — серая, как старое фото; сейчас — бирюзовое свечение; воображение — туманность со звёздами. */
+.radars__one[class*='radars__one--'] { padding: 12px 8px 6px; border-radius: 18px; border: 1px solid var(--m-edge); }
+.radars__one--past { background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px), linear-gradient(180deg, rgba(214, 216, 217, 0.05), transparent 70%); }
+.radars__one--now { background: radial-gradient(70% 60% at 50% 58%, rgba(108, 245, 223, 0.08), transparent 72%); }
+.radars__one--dream {
+  background:
+    radial-gradient(1.5px 1.5px at 12% 22%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1px 1px at 86% 16%, rgba(214, 196, 255, 0.8), transparent),
+    radial-gradient(1.8px 1.8px at 92% 64%, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1px 1px at 8% 78%, rgba(190, 230, 255, 0.8), transparent),
+    radial-gradient(1.2px 1.2px at 30% 92%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 70% 90%, rgba(214, 196, 255, 0.7), transparent),
+    radial-gradient(60% 50% at 62% 60%, rgba(150, 110, 255, 0.13), transparent 72%),
+    radial-gradient(50% 40% at 35% 45%, rgba(110, 190, 255, 0.08), transparent 70%);
+}
+.radars__one[class*='radars__one--'] .radar__ring, .radars__one[class*='radars__one--'] .radar__axis { stroke: var(--m-ring); }
 @media (max-width: 760px) { .radars { grid-template-columns: minmax(0, 1fr); max-width: 420px; margin: 0 auto; } }
 
 /* ── совместимость ─────────────────────────────────── */
