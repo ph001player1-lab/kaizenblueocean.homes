@@ -211,7 +211,10 @@ function initFilm() {
   buttons.forEach((b) => {
     if (!live) { b.disabled = true; return; }
     b.addEventListener('click', () => {
-      video.currentTime = Number(b.dataset.t) || 0;
+      const t = Number(b.dataset.t) || 0;
+      // Пока фильм не начал грузиться (preload="none"), время ставим, когда узнаем длину.
+      if (video.readyState >= 1) video.currentTime = t;
+      else video.addEventListener('loadedmetadata', () => { video.currentTime = t; }, { once: true });
       video.play().catch(() => { /* браузер не дал включить звук — человек нажмёт сам */ });
       video.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
     });

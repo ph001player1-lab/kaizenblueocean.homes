@@ -191,7 +191,7 @@ def structured(page):
             items.append({'@context': 'https://schema.org', '@type': 'VideoObject', 'name': 'Инженерия отношений',
                           'description': META['love'][1], 'inLanguage': 'ru', 'creator': author,
                           'thumbnailUrl': SITE + '/assets/film/poster.webp', 'contentUrl': SITE + '/assets/film/' + FILM.name,
-                          'uploadDate': '2026-12-18', 'duration': 'PT8M55S'})
+                          'uploadDate': '2026-12-18', 'duration': 'PT8M54S'})
         return items
     return None
 
