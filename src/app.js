@@ -1,89 +1,51 @@
-// Сайт Kaizen Blue Ocean: главная и четыре страницы — «Деньги», «Любовь», «Время» и «Утопия».
+// Сайт Kaizen Blue Ocean: главная с двумя дверями и две страницы — «Любовь» и «Деньги».
+// Сайт пока только на русском; английская версия — в archive/site-v2/.
 //
 // Один и тот же код работает в двух режимах:
-// — исходник (src/index.html, он же прототип): все страницы и оба языка
-//   в одном файле, страницы переключаются якорями #money, #love, #time и #utopia,
-//   язык — кнопками;
-// — собранный сайт (tools/build_site.py): у каждой страницы и языка свой
-//   адрес, в файле только одна страница и один язык.
-// На главной — планета, две кнопки («Любовь» и «Деньги»), шкала здоровья
-// планеты и объяснение, что изменилось. Кнопки меняют только планету
-// и никуда не уводят; подсказка «Нажмите» стоит над следующей кнопкой.
-// Карту мира с вкладками «Любовь», «Деньги», «Время» рисует atlas.js,
-// голосование за Утопию — utopia.js.
+// — исходник (src/index.html, он же прототип): все страницы в одном файле,
+//   переключаются якорями #love и #money;
+// — собранный сайт (tools/build_site.py): у каждой страницы свой адрес.
+// На главной — две двери (распахиваются при входе), ниже планета: кнопки
+// «Любовь» и «Деньги» лечат её половины. На «Любви» — главы фильма
+// и когнитивный паспорт (passport.js).
 
-const PAGES = ['money', 'love', 'time', 'utopia'];
+const PAGES = ['love', 'money'];
 
 // Что происходит на планете в каждом из четырёх состояний.
 // Код: первая цифра — «Любовь» (Kaizen), вторая — «Деньги» (Blue Ocean).
 const STATES = {
-  ru: {
-    '00': {
-      title: 'Планета больна',
-      list: ['Красные очаги — там, где люди выгорают, ссорятся и воюют.', 'Смог, мутная вода и выжженная земля — так выглядит жизнь в нехватке.'],
-      meaning: 'Когда не хватает любви и денег, люди борются за то, чего мало.',
-      next: 'Начните с первой кнопки — «Любовь».',
-    },
-    '10': {
-      title: 'Любви стало больше',
-      list: ['Земля зеленеет, огни городов теплеют: люди заботятся друг о друге и реже остаются одни.', 'Но красные очаги ещё тлеют: без денег люди по-прежнему борются за выживание.'],
-      meaning: 'Kaizen — это улучшать отношения маленькими шагами: больше внимания, заботы и согласия дома.',
-      next: 'Теперь добавьте деньги.',
-    },
-    '01': {
-      title: 'Денег стало больше',
-      list: ['Вода очищается, ресурсов хватает на всех.', 'Но огни холодные и одинокие: деньги без близких людей не делают счастливыми.'],
-      meaning: 'Blue Ocean — это зарабатывать, создавая новое, а не отнимая клиентов у других.',
-      next: 'Теперь добавьте любовь.',
-    },
-    '11': {
-      title: 'Планета выздоравливает',
-      list: ['Воздух и вода чистые, земля зелёная, огни тёплые.', 'Красных очагов почти не осталось: людям незачем воевать за то, чего не хватает.'],
-      meaning: 'Нужно и то и другое: любовь без денег остаётся бедной, деньги без любви — холодными. Не максимум, а в самый раз.',
-      next: '',
-    },
+  '00': {
+    title: 'Планета больна',
+    list: ['Красные очаги — там, где люди выгорают, ссорятся и воюют.', 'Смог, мутная вода и выжженная земля — так выглядит жизнь в нехватке.'],
+    meaning: 'Когда не хватает любви и денег, люди борются за то, чего мало.',
+    next: 'Начните с первой кнопки — «Любовь».',
   },
-  en: {
-    '00': {
-      title: 'The planet is sick',
-      list: ['Red spots mark where people burn out, quarrel and fight.', 'Smog, murky water and scorched land: this is what life in scarcity looks like.'],
-      meaning: 'When love and money run short, people fight over what little there is.',
-      next: 'Start with the first button: Love.',
-    },
-    '10': {
-      title: 'More love',
-      list: ['The land turns green and city lights grow warm: people care for each other and are alone less often.', 'But the red spots still smoulder: without money, people still fight to survive.'],
-      meaning: 'Kaizen means improving relationships in small steps: more attention, care and agreement at home.',
-      next: 'Now add money.',
-    },
-    '01': {
-      title: 'More money',
-      list: ['The water clears, and there are enough resources for everyone.', 'But the lights are cold and lonely: money without close people does not make anyone happy.'],
-      meaning: 'Blue Ocean means earning by creating something new instead of taking customers from others.',
-      next: 'Now add love.',
-    },
-    '11': {
-      title: 'The planet is healing',
-      list: ['The air and water are clean, the land is green, the lights are warm.', 'Almost no red spots are left: people have no reason to fight over what they lack.'],
-      meaning: 'It takes both: love without money stays poor, money without love stays cold. Not the maximum: just right.',
-      next: '',
-    },
+  '10': {
+    title: 'Любви стало больше',
+    list: ['Земля зеленеет, огни городов теплеют: люди заботятся друг о друге и реже остаются одни.', 'Но красные очаги ещё тлеют: без денег люди по-прежнему борются за выживание.'],
+    meaning: 'Kaizen — это улучшать отношения маленькими шагами: больше внимания, заботы и согласия дома.',
+    next: 'Теперь добавьте деньги.',
+  },
+  '01': {
+    title: 'Денег стало больше',
+    list: ['Вода очищается, ресурсов хватает на всех.', 'Но огни холодные и одинокие: деньги без близких людей не делают счастливыми.'],
+    meaning: 'Blue Ocean — это зарабатывать, создавая новое, а не отнимая клиентов у других.',
+    next: 'Теперь добавьте любовь.',
+  },
+  '11': {
+    title: 'Планета выздоравливает',
+    list: ['Воздух и вода чистые, земля зелёная, огни тёплые.', 'Красных очагов почти не осталось: людям незачем воевать за то, чего не хватает.'],
+    meaning: 'Нужно и то и другое: любовь без денег остаётся бедной, деньги без любви — холодными. Не максимум, а в самый раз.',
+    next: '',
   },
 };
 
-// Шкала здоровья: сколько кнопок нажато.
-const HEALTH = {
-  ru: ['больна', 'наполовину здорова', 'выздоравливает'],
-  en: ['sick', 'half healthy', 'healing'],
-};
-
-const TITLES = {
-  ru: { home: 'Kaizen Blue Ocean · Миру не хватает любви и денег', money: 'Деньги · Kaizen Blue Ocean', love: 'Любовь · Kaizen Blue Ocean', time: 'Время · Kaizen Blue Ocean', utopia: 'Утопия · Kaizen Blue Ocean' },
-  en: { home: 'Kaizen Blue Ocean · The world lacks love and money', money: 'Money · Kaizen Blue Ocean', love: 'Love · Kaizen Blue Ocean', time: 'Time · Kaizen Blue Ocean', utopia: 'Utopia · Kaizen Blue Ocean' },
-};
+const HEALTH = ['больна', 'наполовину здорова', 'выздоравливает'];
+const TITLES = { home: 'Kaizen Blue Ocean · Любовь или деньги?', love: 'Любовь · Kaizen Blue Ocean', money: 'Деньги · Kaizen Blue Ocean' };
 
 // Ореол атмосферы чуть шире диска: он не должен упираться в текст и в края экрана.
 const HALO = 1.12;
+const DOOR_MS = 560;
 
 const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } },
@@ -94,7 +56,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 const bar = $('#bar');
-const hero = $('#top');
+const hero = $('.hero');
 const slot = $('#planet-slot');
 const copy = $('.hero__copy');
 const canvas = $('#planet');
@@ -107,36 +69,15 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Все страницы в одном файле — значит, это исходник, и переключаем их сами.
 const routed = $$('[data-view]').length > 1;
-const langButtons = $$('button[data-lang]');
 
-let lang = document.documentElement.lang === 'ru' ? 'ru' : 'en';
-if (langButtons.length) {
-  const saved = store.get('kbo.lang');
-  if (saved === 'ru' || saved === 'en') lang = saved;
-}
 let state = { k: 0, b: 0 };
 const savedState = store.get('kbo.state');
 if (savedState && typeof savedState === 'object') state = { k: savedState.k ? 1 : 0, b: savedState.b ? 1 : 0 };
 let view = routed ? null : (document.body.dataset.page || 'home');
 let homeY = 0;
 let planet = null;
-let atlas = null;
-let utopia = null;
 let heroSeen = true;
 let swapTimer = 0;
-
-// ── язык (только в исходнике: на сайте у каждого языка свой адрес) ──
-function applyLang() {
-  const en = lang === 'en';
-  document.documentElement.lang = lang;
-  langButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-  $$('[data-alt-ru]').forEach((el) => { el.alt = en ? el.dataset.altEn : el.dataset.altRu; });
-  $$('[data-label-ru]').forEach((el) => el.setAttribute('aria-label', en ? el.dataset.labelEn : el.dataset.labelRu));
-  if (view) document.title = TITLES[lang][view];
-  renderState(false);
-  if (atlas) atlas.setLang(lang);
-  if (utopia) utopia.setLang(lang);
-}
 
 // ── планета, подсказка, шкала и объяснение ───────────
 function renderState(animate = true) {
@@ -152,12 +93,12 @@ function renderState(animate = true) {
   // Любовь лечит одну половину планеты, деньги — другую.
   const level = state.k + state.b;
   health.dataset.level = String(level);
-  $('#health-status').textContent = HEALTH[lang][level];
+  $('#health-status').textContent = HEALTH[level];
   health.querySelector('.health__half--love').classList.toggle('is-on', !!state.k);
   health.querySelector('.health__half--money').classList.toggle('is-on', !!state.b);
 
   const fill = () => {
-    const t = STATES[lang][code];
+    const t = STATES[code];
     explain.querySelector('.explain__title').textContent = t.title;
     explain.querySelector('.explain__list').replaceChildren(...t.list.map((text) => {
       const li = document.createElement('li');
@@ -201,7 +142,7 @@ function layout() {
   planet.layout(h.width, h.height, cx, cy, radius);
 }
 
-// Рисуем, только пока главный экран на месте, виден и вкладка открыта.
+// Рисуем, только пока планета на месте, видна и вкладка открыта.
 function run() {
   if (!planet) return;
   if (view === 'home' && heroSeen && !document.hidden) planet.start();
@@ -213,7 +154,7 @@ function noWebgl() {
   document.body.classList.add('no-webgl');
 }
 
-// Планету и Three.js грузим только там, где она есть, — на главной.
+// Планету и Three.js грузим, только когда до неё докрутили: первый экран — двери.
 async function initPlanet() {
   let mod;
   try {
@@ -244,27 +185,37 @@ async function initPlanet() {
   document.addEventListener('visibilitychange', run);
 }
 
-// Карту грузим, когда она близко к экрану: модуль и данные (~50 КБ) нужны не всем.
-function initAtlas() {
-  const targets = $$('[data-atlas], [data-atlas-mini]');
-  if (!targets.length) return;
-  let started = false;
-  const start = async () => {
-    if (started) return;
-    started = true;
-    try {
-      const mod = await import('./atlas.js');
-      atlas = await mod.init({ lang, dataUrl: new URL('assets/map/world.json', import.meta.url).href });
-      if (atlas) atlas.setLang(lang);   // язык могли переключить, пока грузились
-    } catch (e) {
-      console.error('Карта не загрузилась', e);
-    }
-  };
-  if (routed || !('IntersectionObserver' in window)) { start(); return; }
+function lazyPlanet() {
+  if (!('IntersectionObserver' in window)) { initPlanet(); return; }
   const io = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting)) { io.disconnect(); start(); }
-  }, { rootMargin: '800px 0px' });
-  targets.forEach((t) => io.observe(t));
+    if (entries.some((e) => e.isIntersecting)) { io.disconnect(); initPlanet(); }
+  }, { rootMargin: '600px 0px' });
+  io.observe(hero);
+}
+
+// ── две двери: дверь распахивается, потом переходим ──
+function openDoor(a, go) {
+  if (reduced) { go(); return; }
+  a.classList.add('is-opening');
+  setTimeout(go, DOOR_MS);
+}
+
+// Вернулись кнопкой «Назад» — двери снова закрыты.
+window.addEventListener('pageshow', () => $$('.portal.is-opening').forEach((a) => a.classList.remove('is-opening')));
+
+// ── фильм: главы перематывают видео ──────────────────
+function initFilm() {
+  const video = $('[data-film]');
+  const buttons = $$('[data-chapters] button');
+  const live = video && !video.hidden;
+  buttons.forEach((b) => {
+    if (!live) { b.disabled = true; return; }
+    b.addEventListener('click', () => {
+      video.currentTime = Number(b.dataset.t) || 0;
+      video.play().catch(() => { /* браузер не дал включить звук — человек нажмёт сам */ });
+      video.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    });
+  });
 }
 
 // ── страницы в исходнике ─────────────────────────────
@@ -272,7 +223,7 @@ function hashId() {
   try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; }
 }
 
-// Якорь внутри страницы (например, #idea-list) открывает ту страницу, где он стоит.
+// Якорь внутри страницы (например, #passport) открывает ту страницу, где он стоит.
 function pageOf(id) {
   if (PAGES.includes(id)) return id;
   const el = id && id !== 'top' ? document.getElementById(id) : null;
@@ -290,7 +241,8 @@ function go(id, { first = false } = {}) {
     if (a.dataset.nav === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  document.title = TITLES[lang][view];
+  $$('.portal.is-opening').forEach((a) => a.classList.remove('is-opening'));
+  document.title = TITLES[view];
   layout();
   run();
   if (first) return;
@@ -307,48 +259,54 @@ function go(id, { first = false } = {}) {
   }
 }
 
+const plainClick = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
 if (routed) {
   // Внутренние ссылки обрабатываем сами: так страницы переключаются и там,
   // где адрес страницы менять нельзя (например, внутри песочницы).
   window.addEventListener('click', (e) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!plainClick(e)) return;
     const a = e.target.closest && e.target.closest('a[href^="#"]');
     if (!a) return;
     e.preventDefault();
     const id = a.getAttribute('href').slice(1);
-    if (location.hash !== '#' + id) {
-      try { history.pushState(null, '', '#' + id); } catch (err) { /* адрес не меняется — не страшно */ }
-    }
-    go(id);
+    const navigate = () => {
+      if (location.hash !== '#' + id) {
+        try { history.pushState(null, '', '#' + id); } catch (err) { /* адрес не меняется — не страшно */ }
+      }
+      go(id);
+    };
+    if (a.classList.contains('portal')) openDoor(a, navigate);
+    else navigate();
   }, true);
   window.addEventListener('popstate', () => go(hashId()));
   window.addEventListener('hashchange', () => go(hashId()));
   try { history.scrollRestoration = 'manual'; } catch (e) { /* нет — и ладно */ }
+} else {
+  $$('.portal').forEach((a) => a.addEventListener('click', (e) => {
+    if (!plainClick(e) || reduced) return;
+    e.preventDefault();
+    if (a.classList.contains('is-opening')) return;
+    openDoor(a, () => { location.href = a.href; });
+  }));
 }
 
 // ── события ──────────────────────────────────────────
-langButtons.forEach((b) => b.addEventListener('click', () => {
-  lang = b.dataset.lang === 'ru' ? 'ru' : 'en';
-  store.set('kbo.lang', lang);
-  applyLang();
-}));
-
 const onScroll = () => bar.classList.toggle('bar--scrolled', window.scrollY > 4);
 window.addEventListener('scroll', onScroll, { passive: true });
 
-if (langButtons.length) applyLang();
-else renderState(false);
+renderState(false);
 if (routed) go(hashId(), { first: true });
 onScroll();
 
 if (hero) {
   swK.addEventListener('click', () => toggle('k'));
   swB.addEventListener('click', () => toggle('b'));
-  initPlanet();
+  if (routed) initPlanet(); else lazyPlanet();
 }
-initAtlas();
+initFilm();
 
-// Утопия: голосование на её странице и счётчик в рекламном блоке главной.
-if ($('[data-utopia-vote], [data-utopia-teaser]')) {
-  import('./utopia.js').then((mod) => { utopia = mod.init({ lang: () => lang }); }).catch((e) => console.error('Голосование не загрузилось', e));
+// Когнитивный паспорт: анкета, личный результат и счётчик базы.
+if ($('[data-passport]')) {
+  import('./passport.js').then((mod) => mod.init()).catch((e) => console.error('Паспорт не загрузился', e));
 }
