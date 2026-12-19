@@ -456,6 +456,14 @@ p { margin: 0; }
 .chips input:checked + span { background: var(--love); border-color: var(--love); color: var(--ink); }
 .chips .chips__skip span { border-style: dashed; color: var(--dim); }
 .chips .chips__skip input:checked + span { background: rgba(255, 241, 210, 0.16); border-color: var(--dim); color: var(--paper); }
+/* «Ещё подходит» — второй, необязательный выбор: мельче и с контуром, чтобы не спутать с главным. */
+.pq__also:empty { display: none; }
+.pq__also-h { margin: 12px 0 8px; font-size: 13px; color: var(--muted); }
+.pq__also-h span { color: var(--dim); }
+.chips--also { gap: 6px; }
+.chips--also span { padding: 6px 12px; font-size: 13.5px; }
+.chips--also input:checked + span { background: rgba(108, 245, 223, 0.14); border-color: var(--love); color: var(--love-soft); }
+.chips--also input:checked + span::before { content: '+ '; }
 .pq__hint { font-size: 13px; color: var(--dim); margin: -4px 0 10px; }
 .pp__field { display: grid; gap: 6px; margin-top: 16px; font-size: 14px; color: var(--paper); }
 .pp__field input[type="text"] {
@@ -567,6 +575,7 @@ p { margin: 0; }
 .pr__legend span + span::before { background: var(--love); }
 .pr__orient { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .pr__orient b { color: var(--paper); font-weight: 500; }
+.pr__orient small { font-size: 13px; color: var(--love-soft); }
 .pr__code { font: 400 1.4rem/1 var(--serif); color: var(--gold-hi); letter-spacing: 0.12em; }
 @media (max-width: 520px) {
   .pr__grid { grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 4px 3px; font-size: 12px; }
@@ -740,6 +749,8 @@ p { margin: 0; }
 .cmp__orient i { font-style: normal; color: var(--dim); }
 .cmp__orient .is-same i { color: var(--love); }
 .cmp__orient .is-diff i { color: var(--money); }
+.cmp__orient .is-part i { color: var(--love-soft); }
+.cmp__orient small { font-size: 13px; color: var(--dim); }
 .cmp__orient .is-off { opacity: 0.7; }
 .cmp__orient b { color: var(--paper); font-weight: 500; }
 .cmp__foot { font-size: 13.5px; color: var(--dim); }

@@ -200,10 +200,10 @@ function cell(s) {
 // Одно устройство — один паспорт: повторная отправка с тем же ключом обновляет строку.
 // Ответы наружу не отдаются: совместимость сайт считает сам по коду, который человек
 // отправляет партнёру. В таблице — только отметки, кто включил сравнение и кто чей гость.
-const PASSPORT_API = 4;   // 4 — умеет правку: поля, которых нет в запросе, остаются как были
+const PASSPORT_API = 5;   // 4 — правка: полей, которых нет в запросе, не трогаем; 5 — «тоже подходит»
 const PASSPORT_SHEET = 'Паспорта';
-const PASSPORT_HEADERS = ['Время', 'Главный датчик', 'Ориентации', 'Ответы (48)', 'Ориентации (номера)', 'Пол', 'Ищет (для отношений)', 'Что ищет', 'Контакт', 'Сообщить о совпадении', 'Ключ', 'Сравнение', 'Код для приглашений', 'По приглашению'];
-const PCOL = { time: 1, top: 2, orient: 3, answers: 4, code: 5, sex: 6, seek: 7, goal: 8, contact: 9, notify: 10, key: 11, share: 12, pub: 13, ref: 14 };
+const PASSPORT_HEADERS = ['Время', 'Главный датчик', 'Ориентации', 'Ответы (48)', 'Ориентации (номера)', 'Пол', 'Ищет (для отношений)', 'Что ищет', 'Контакт', 'Сообщить о совпадении', 'Ключ', 'Сравнение', 'Код для приглашений', 'По приглашению', 'Тоже подходит (номера)'];
+const PCOL = { time: 1, top: 2, orient: 3, answers: 4, code: 5, sex: 6, seek: 7, goal: 8, contact: 9, notify: 10, key: 11, share: 12, pub: 13, ref: 14, also: 15 };
 const SENSORS = [['img', 'Образы'], ['snd', 'Звуки'], ['tch', 'Прикосновения'], ['sml', 'Запахи'], ['tst', 'Вкусы'], ['kin', 'Тело'], ['int', 'Ощущения'], ['sem', 'Смыслы']];
 const PUB_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 // Варианты — из справочника приложения «Шесть из шести» (axis_options): номер варианта → [код, название].
@@ -228,6 +228,9 @@ function passport(data) {
   const key = String(data.id || '');
   const contact = String(data.contact || '').trim().slice(0, 120);
   const known = /^[0-9]{6}$/.test(o) && o.split('').every((d, i) => d === '0' || ORIENTATIONS[i][1][d]);
+  // «Тоже подходит»: к каждой ориентации — один вариант, отличный от главного, или 0.
+  let al = String(data.al || '');
+  if (!/^[0-9]{6}$/.test(al) || !known || !al.split('').every((d, i) => d === '0' || (o[i] !== '0' && d !== o[i] && ORIENTATIONS[i][1][d]))) al = '000000';
   if (/^[1-5]{30}(?:[1-5]{6})?$/.test(a)) a = a.slice(0, 30);   // ранний паспорт со старой страницы
   else if (!/^[1-5]{48}$/.test(a)) a = '';
   if (!a || !known || !/^[0-9a-f]{24}$/.test(key) || data.consent !== true || /[<>]/.test(contact)) {
@@ -249,8 +252,9 @@ function passport(data) {
   cache.put('recent', String(recent + 1), 600);
 
   const top = mainSensors(a).map((i) => SENSORS[i][1]).join(', ');
-  const orientText = ORIENTATIONS.map(([name, options], i) => name + ': ' + (options[o[i]] ? options[o[i]][1] + ' (' + options[o[i]][0] + ')' : '—')).join('; ');
-  const values = [new Date(), top, orientText, "'" + a, "'" + o, SEX[sex] || '', SEEK[seek] || '', GOAL[goal] || '', cell(contact), !!contact, key, share, pub, ref];
+  const orientText = ORIENTATIONS.map(([name, options], i) => name + ': ' + (options[o[i]] ? options[o[i]][1] + ' (' + options[o[i]][0] + ')' : '—')
+    + (options[al[i]] ? ', тоже ' + options[al[i]][1] + ' (' + options[al[i]][0] + ')' : '')).join('; ');
+  const values = [new Date(), top, orientText, "'" + a, "'" + o, SEX[sex] || '', SEEK[seek] || '', GOAL[goal] || '', cell(contact), !!contact, key, share, pub, ref, /[1-9]/.test(al) ? "'" + al : ''];
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);

@@ -14,14 +14,15 @@
 // наружу скрипт отдаёт только число паспортов и, с 20, общую статистику.
 //
 // Совместимость считается прямо в браузере. Паспорт сворачивается в код из 28 знаков
-// (48 ответов и 6 ориентаций); код и ссылку-приглашение человек сам отправляет
+// (48 ответов и 6 ориентаций; с «тоже подходит» — 32); код и ссылку-приглашение человек сам отправляет
 // партнёру или другу. Скрипт ответы наружу не отдаёт — только отмечает в таблице,
 // кто включил сравнение и кто пришёл по чьему приглашению.
 
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw3prdqhFkwQ0mgXP2lLKBcCVZZi8ldUKVry2OENw6DZ6exK_TPCIzxFZ-R8O1HrZfl/exec';
 const SHOW_STATS_FROM = 20;
 const API = 3;   // версия скрипта, которая принимает паспорт из 48 ответов
-const API_EDIT = 4;   // и которая умеет правку: чего нет в запросе, остаётся как было
+const API_EDIT = 4;
+const API_ALSO = 5;   // скрипт хранит «тоже подходит»   // и которая умеет правку: чего нет в запросе, остаётся как было
 
 // Шкалы — как в когнитивном паспорте DCL (dcl832.click/passport/).
 const SCALES = {
@@ -194,7 +195,13 @@ function own() {
   const a = digits(src.a, N);
   const o = digits(src.o, 6);
   if (a.length !== N || !a.every((v) => v >= 1 && v <= 5) || o.length !== 6) return null;
-  return { a, o, sex: src.sex === 'm' || src.sex === 'f' ? src.sex : '' };
+  return { a, o, al: alOf(src.al, o), sex: src.sex === 'm' || src.sex === 'f' ? src.sex : '' };
+}
+// «Тоже подходит» к каждой ориентации: 0 — нет, иначе вариант, отличный от главного.
+const NONE = [0, 0, 0, 0, 0, 0];
+function alOf(v, o) {
+  const al = digits(v, 6);
+  return al.length === 6 && al.every((x, i) => x === 0 || (o[i] > 0 && x !== o[i] && optionOf(i, x))) ? al : NONE.slice();
 }
 // Паспорт из ранней версии: прежние ответы есть, новых датчиков нет.
 function legacy() {
@@ -211,7 +218,7 @@ function doneFrom(p, extra = {}) {
   const about = Object.assign({}, extra.about || {});
   if (typeof p.goal === 'string') { about.goal = p.goal; about.seek = p.seek || ''; }
   if (typeof p.contact === 'string') about.contact = p.contact;
-  const out = { a: p.a, o: p.o, sex: p.sex || '', at: Date.now(), shared: !!p.share, about };
+  const out = { a: p.a, o: p.o, al: typeof p.al === 'string' ? p.al : '', sex: p.sex || '', at: Date.now(), shared: !!p.share, about };
   if (extra.restored) out.restored = true;
   return out;
 }
@@ -220,37 +227,50 @@ function doneFrom(p, extra = {}) {
 // 48 ответов (основание 5) и 6 ориентаций (основание 10) — одно число меньше 2^135.
 // Пишем его 27 знаками Crockford Base32 (без I, L, O, U — их не спутать) и добавляем
 // контрольный знак, чтобы опечатка в коде не дала чужой паспорт.
+// Если отмечено «тоже подходит», к числу добавляются ещё 6 цифр: 31 знак и контрольный.
+// Без «тоже подходит» код прежний, 28 знаков, — старые коды и ссылки читаются как были.
 const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const BODY = 27;
-const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{28}$/;
+const BODY_AL = 31;
+const CODE_RE = /^(?:[0-9A-HJKMNP-TV-Z]{28}|[0-9A-HJKMNP-TV-Z]{32})$/;
 const PUB_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 const MAXN = 5n ** 48n * 10n ** 6n;
+const MAXN_AL = MAXN * 10n ** 6n;
 const checkChar = (s) => B32[[...s].reduce((sum, c, i) => sum + (i + 1) * B32.indexOf(c), 0) % 31];
 
-export function encode(a, o) {
+export function encode(a, o, al = NONE) {
+  const extra = al.some((v) => v > 0);
   let n = 0n;
   for (const d of a) n = n * 5n + BigInt(d - 1);
   for (const d of o) n = n * 10n + BigInt(Math.max(0, d));
+  if (extra) for (const d of al) n = n * 10n + BigInt(Math.max(0, d));
   let s = '';
-  for (let i = 0; i < BODY; i++) { s = B32[Number(n % 32n)] + s; n /= 32n; }
+  for (let i = 0, len = extra ? BODY_AL : BODY; i < len; i++) { s = B32[Number(n % 32n)] + s; n /= 32n; }
   return s + checkChar(s);
 }
 
 export function decode(raw) {
   const s = String(raw || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-  if (!CODE_RE.test(s) || checkChar(s.slice(0, BODY)) !== s[BODY]) return null;
+  if (!CODE_RE.test(s)) return null;
+  const len = s.length - 1;
+  if (checkChar(s.slice(0, len)) !== s[len]) return null;
   let n = 0n;
-  for (const c of s.slice(0, BODY)) n = n * 32n + BigInt(B32.indexOf(c));
-  if (n >= MAXN) return null;
+  for (const c of s.slice(0, len)) n = n * 32n + BigInt(B32.indexOf(c));
+  if (n >= (len === BODY_AL ? MAXN_AL : MAXN)) return null;
+  const al = [];
+  if (len === BODY_AL) for (let i = 0; i < 6; i++) { al.unshift(Number(n % 10n)); n /= 10n; }
   const o = [];
   for (let i = 0; i < 6; i++) { o.unshift(Number(n % 10n)); n /= 10n; }
   const a = [];
   for (let i = 0; i < N; i++) { a.unshift(Number(n % 5n) + 1); n /= 5n; }
   if (!o.every((v, i) => v === 0 || optionOf(i, v))) return null;
-  return { a, o };
+  if (al.length && alOf(al, o).some((v, i) => v !== al[i])) return null;
+  return { a, o, al: al.length ? al : NONE.slice() };
 }
 
-const fmt = (code) => code.replace(/^(.{7})(.{7})(.{7})(.{7})$/, '$1-$2-$3-$4');
+const fmt = (code) => (code.length === 32
+  ? code.replace(/^(.{8})(.{8})(.{8})(.{8})$/, '$1-$2-$3-$4')
+  : code.replace(/^(.{7})(.{7})(.{7})(.{7})$/, '$1-$2-$3-$4'));
 
 // Код, ссылку-приглашение или сообщение со ссылкой — во что-то одно.
 export function parseInvite(text) {
@@ -271,12 +291,14 @@ export function parseInvite(text) {
     const sx = raw.match(/[?&]s=([mf])(?=[&#\s]|$)/);
     if (sx) sex = sx[1];
   } else if (!decode(raw)) {
-    const m = raw.match(/[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}/);
+    // Код внутри сообщения: сначала длинный (с «тоже подходит»), потом прежний.
+    const m = [/[0-9A-Za-z]{8}-?[0-9A-Za-z]{8}-?[0-9A-Za-z]{8}-?[0-9A-Za-z]{8}/, /[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}-?[0-9A-Za-z]{7}/]
+      .map((re) => raw.match(re)).find((x) => x && decode(x[0]));
     if (m) code = m[0];
   }
   const data = decode(code);
   if (!data) return null;
-  return { code: encode(data.a, data.o), ref: PUB_RE.test(ref) ? ref : '', name: cleanName(name), kind, sex, at: Date.now() };
+  return { code: encode(data.a, data.o, data.al), ref: PUB_RE.test(ref) ? ref : '', name: cleanName(name), kind, sex, at: Date.now() };
 }
 
 // ── расчёт результата ────────────────────────────────
@@ -304,18 +326,39 @@ export function compare(me, other, mode = 'pair') {
   const avg = (row) => Math.round(row.reduce((x, y) => x + y, 0) / row.length);
   const sensors = SENSORS.map((s, i) => ({ name: s.name, me: avg(p.grid[i]), other: avg(q.grid[i]) }));
   const lead = (pr) => SENSORS[pr.top[0]];
+  // Главные совпали — полное совпадение. Главный одного — «тоже подходит» у другого
+  // или у обоих подходит один и тот же вариант — частичное, считается за половину.
+  const ma = me.al || NONE;
+  const oa = other.al || NONE;
+  const opt = (i, v) => (v > 0 && optionOf(i, v) ? optionOf(i, v)[2] : '');
   const orient = ORIENTATIONS.map((o, i) => {
     const x = me.o[i];
     const y = other.o[i];
-    let state = x > 0 && y > 0 ? (x === y ? 'same' : 'diff') : 'skip';
+    const xa = ma[i];
+    const ya = oa[i];
+    let state = 'skip';
+    let both = 0;
+    if (x > 0 && y > 0) {
+      if (x === y) state = 'same';
+      else {
+        both = x === ya ? x : y === xa ? y : xa && xa === ya ? xa : 0;
+        state = both ? 'part' : 'diff';
+      }
+    }
     if (mode === 'friends' && FRIENDS_SKIP.includes(i)) state = 'off';
-    return { name: o.name, state, me: x > 0 ? optionOf(i, x)[2] : '', other: y > 0 ? optionOf(i, y)[2] : '' };
+    return { name: o.name, state, me: opt(i, x), other: opt(i, y), meAlso: opt(i, xa), otherAlso: opt(i, ya), both: opt(i, both) };
   });
-  const asked = orient.filter((r) => r.state === 'same' || r.state === 'diff').length;
+  const asked = orient.filter((r) => r.state === 'same' || r.state === 'part' || r.state === 'diff').length;
   const same = orient.filter((r) => r.state === 'same').length;
-  const total = asked ? Math.round((perception + (same / asked) * 100) / 2) : perception;
+  const part = orient.filter((r) => r.state === 'part').length;
+  const total = asked ? Math.round((perception + ((same + part / 2) / asked) * 100) / 2) : perception;
   const byMode = MODES.map((_, m) => Math.round(100 - p.grid.reduce((sum, row, i) => sum + Math.abs(row[m] - q.grid[i][m]), 0) / SENSORS.length));
-  return { total, perception, same, asked, sensors, orient, byMode, grids: [p.grid, q.grid], modes: [p.bestMode, q.bestMode], main: [lead(p), lead(q)] };
+  return { total, perception, same, part, asked, sensors, orient, byMode, grids: [p.grid, q.grid], modes: [p.bestMode, q.bestMode], main: [lead(p), lead(q)] };
+}
+
+// Код ориентаций для экрана: TRP+SUB·FRE·… («+» — тоже подходит).
+function orientCode(o, al) {
+  return o.map((v, i) => (v > 0 && optionOf(i, v) ? optionOf(i, v)[1] + (al[i] > 0 && optionOf(i, al[i]) ? '+' + optionOf(i, al[i])[1] : '') : '—')).join('·<wbr>');
 }
 
 // Подписи в сравнении: «вы» — свой паспорт; иначе имя из ссылки или запасное слово («партнёр», «первый»).
@@ -413,6 +456,7 @@ export function init() {
   const draft = store.get(KEY.draft) || {};
   let answers = fit(draft.a).map((v) => (v >= 1 && v <= 5 ? v : 0));
   let orient = Array.isArray(draft.o) && draft.o.length === 6 ? draft.o.map((v, i) => (v === 0 || optionOf(i, v) ? v : -1)) : Array(6).fill(-1);
+  let also = alOf(draft.al, orient);
   const about = { goal: '', sex: '', seek: '', contact: '' };
   ['goal', 'sex', 'seek', 'contact'].forEach((k) => { if (draft.about && typeof draft.about[k] === 'string') about[k] = draft.about[k]; });
   let share = store.get(KEY.share) === true;
@@ -420,7 +464,7 @@ export function init() {
   let step = 0;
   let opened = Date.now();
   let open = null;      // отвечает ли скрипт: null — ещё не знаем
-  let accepts = false;  // принимает ли он паспорт этой версии
+  let apiV = 0;         // версия скрипта: 3 — паспорта, 4 — правка, 5 — «тоже подходит»
   let selfLink = false;
   let invite = readInvite();
   let mode = invite && invite.kind === 'friends' ? 'friends' : 'pair';
@@ -428,10 +472,12 @@ export function init() {
   let mode2 = 'pair';
   let restoredNote = false;  // паспорт только что открыли по коду из блока совместимости
   let editing = null;        // правка паспорта по разделам: {section, orig, known, touched, snap, drop, started}
-  let acceptsEdit = false;   // принимает ли скрипт правку
 
   // Черновик — только для нового паспорта; правка его не трогает.
-  const save = () => { if (!editing) store.set(KEY.draft, { a: answers, o: orient, about }); };
+  const save = () => { if (!editing) store.set(KEY.draft, { a: answers, o: orient, al: also, about }); };
+  // Какая версия скрипта нужна, чтобы принять эту отправку.
+  const ready = (body) => open === true && apiV >= (/[1-9]/.test(String(body.al || '')) ? API_ALSO : body.keep ? API_EDIT : API);
+  const reset = () => { answers = Array(N).fill(0); orient = Array(6).fill(-1); also = NONE.slice(); save(); };
   const card = document.createElement('div');
   card.className = 'pp';
   root.replaceChildren(card);
@@ -443,7 +489,7 @@ export function init() {
       try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* адрес останется как есть */ }
       if (found) {
         const mine = own();
-        if (mine && encode(mine.a, mine.o) === found.code) selfLink = true;
+        if (mine && encode(mine.a, mine.o, mine.al) === found.code) selfLink = true;
         else { store.set(KEY.invite, found); return found; }
       }
     }
@@ -457,8 +503,7 @@ export function init() {
       const res = await fetch(`${ENDPOINT}?passports=1`);
       const data = await res.json();
       open = !!(data && data.passports);
-      accepts = open && Number(data.v) >= API;
-      acceptsEdit = open && Number(data.v) >= API_EDIT;
+      apiV = open ? Number(data.v) || 0 : 0;
       if (!open) { counter.hidden = true; return; }
       const n = Number(data.count) || 0;
       counter.innerHTML = n
@@ -475,8 +520,7 @@ export function init() {
       syncShare();
     } catch (e) {
       open = false;
-      accepts = false;
-      acceptsEdit = false;
+      apiV = 0;
       counter.hidden = true;
     }
   }
@@ -491,8 +535,7 @@ export function init() {
   async function flushPending() {
     const pending = store.get(KEY.pending);
     // Паспорт из ранней версии ждёт, пока человек ответит на новые вопросы.
-    if (!pending || !accepts || digits(pending.a, N).length !== N) return;
-    if (pending.keep && !acceptsEdit) return;
+    if (!pending || !ready(pending) || digits(pending.a, N).length !== N) return;
     const body = Object.assign({}, pending, {
       v: API, a: digits(pending.a, N).join(''), elapsed: Math.max(3000, Number(pending.elapsed) || 0),
     });
@@ -513,7 +556,7 @@ export function init() {
   async function syncShare() {
     const done = store.get(KEY.done);
     const id = store.get(KEY.id);
-    if (!share || !done || done.shared || !accepts || typeof id !== 'string') return;
+    if (!share || !done || done.shared || !open || apiV < API || typeof id !== 'string') return;
     try {
       const r = await post({ type: 'passport-share', id, pub: pub(), share: true });
       if (r && r.ok) { done.shared = true; store.set(KEY.done, done); }
@@ -579,6 +622,7 @@ export function init() {
       card.querySelector('[data-upgrade]').addEventListener('click', () => {
         answers = old.a;
         orient = old.o.map((v, i) => (v === 0 || optionOf(i, v) ? v : -1));
+        also = NONE.slice();
         save();
         begin();
       });
@@ -599,7 +643,7 @@ export function init() {
         <p>Проходили паспорт в другом браузере или на другом устройстве? Вставьте свой код или свою ссылку-приглашение — паспорт откроется здесь, проходить заново не нужно.</p>
         ${restoreForm()}</div>`}</div>`;
     card.querySelector('[data-begin]').addEventListener('click', () => {
-      if (done || pending) { answers = Array(N).fill(0); orient = Array(6).fill(-1); save(); }
+      if (done || pending) reset();
       begin();
     });
     const have = card.querySelector('[data-have]');
@@ -617,6 +661,7 @@ export function init() {
       if (!mine) return;
       answers = mine.a;
       orient = mine.o;
+      also = mine.al;
       about.sex = mine.sex;
       step = STEPS + 1;
       render();
@@ -639,7 +684,7 @@ export function init() {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const found = parseInvite(e.target.elements.mycode.value);
-      if (!found) { ask('Код не распознан. Проверьте, что скопировали его целиком: 28 знаков или ссылку.', 'error'); return; }
+      if (!found) { ask('Код не распознан. Проверьте, что скопировали его целиком.', 'error'); return; }
       const next = () => {
         if (found.sex) { restore(found, found.sex, from); return; }
         // В самом коде пола нет — спрашиваем, чтобы раскрасить диаграммы.
@@ -663,7 +708,7 @@ export function init() {
     if (!d) return;
     const s = sex === 'm' || sex === 'f' ? sex : '';
     // Паспорт уже в базе — отмечаем его отправленным, чтобы не создать вторую строку в таблице.
-    store.set(KEY.done, { a: d.a.join(''), o: d.o.join(''), sex: s, at: Date.now(), shared: true, restored: true });
+    store.set(KEY.done, { a: d.a.join(''), o: d.o.join(''), al: d.al.join(''), sex: s, at: Date.now(), shared: true, restored: true });
     store.del(KEY.draft);
     // Из своей ссылки забираем и номер приглашения, и подпись: новые приглашения пойдут от той же строки.
     if (found.ref) { store.set(KEY.pub, found.ref); store.set(KEY.kind, found.kind); }
@@ -672,6 +717,7 @@ export function init() {
     store.set(KEY.share, true);
     answers = d.a;
     orient = d.o;
+    also = d.al;
     about.sex = s;
     step = STEPS + 1;
     finalNote = { text: 'Паспорт открыт на этом устройстве. Заново в базу он не отправлялся — он там уже есть.', state: 'ok' };
@@ -713,18 +759,37 @@ export function init() {
     });
   }
 
+  // «Ещё подходит»: появляется, когда выбран главный вариант; можно отметить один любой другой.
+  function alsoRow(i) {
+    if (!(orient[i] > 0)) return '';
+    return `<p class="pq__also-h">Ещё подходит <span>— по желанию, один вариант</span></p><div class="chips chips--also">
+      ${ORIENTATIONS[i].options.filter(([v]) => v !== orient[i]).map(([v, , label]) => `<label><input type="checkbox" name="al${i}" value="${v}"${also[i] === v ? ' checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>`;
+  }
+  function wireAlso(field, i) {
+    field.querySelectorAll(`[name="al${i}"]`).forEach((input) => input.addEventListener('change', () => {
+      also[i] = input.checked ? Number(input.value) : 0;
+      field.querySelectorAll(`[name="al${i}"]`).forEach((other) => { if (other !== input) other.checked = false; });
+      save();
+    }));
+  }
+
   function renderOrientations() {
     card.innerHTML = `${progress()}<h3>Шесть ориентаций</h3>
-      <p class="pp__intro">Отвечайте не про то, как живёте сейчас, а про то, как хотите жить. Сомневаетесь — берите ближайшее. Не хотите отвечать — так и отметьте.</p>
+      <p class="pp__intro">Отвечайте не про то, как живёте сейчас, а про то, как хотите жить. Выберите главное. Если подходит и другой вариант, отметьте его ниже, в «Ещё подходит». Не хотите отвечать — так и отметьте.</p>
       ${ORIENTATIONS.map((o, i) => `<fieldset class="pq" data-o="${i}"><legend><b>${o.name}.</b> ${o.ask}</legend><div class="chips">
         ${o.options.map(([v, , label, hint]) => `<label${hint ? ` title="${esc(hint)}"` : ''}><input type="radio" name="o${i}" value="${v}"${orient[i] === v ? ' checked' : ''}><span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span></label>`).join('')}
         <label class="chips__skip"><input type="radio" name="o${i}" value="0"${orient[i] === 0 ? ' checked' : ''}><span>${SKIP}</span></label>
-      </div></fieldset>`).join('')}
+      </div><div class="pq__also" data-also>${alsoRow(i)}</div></fieldset>`).join('')}
       ${nav()}`;
-    card.querySelectorAll('.pq input').forEach((input) => input.addEventListener('change', () => {
-      const i = Number(input.closest('.pq').dataset.o);
+    card.querySelectorAll('.pq[data-o]').forEach((field) => wireAlso(field, Number(field.dataset.o)));
+    card.querySelectorAll('.pq [name^="o"]').forEach((input) => input.addEventListener('change', () => {
+      const field = input.closest('.pq');
+      const i = Number(field.dataset.o);
       orient[i] = Number(input.value);
-      input.closest('.pq').classList.remove('is-missing');
+      if (also[i] === orient[i] || orient[i] <= 0) also[i] = 0;
+      field.querySelector('[data-also]').innerHTML = alsoRow(i);
+      wireAlso(field, i);
+      field.classList.remove('is-missing');
       save();
     }));
     wireNav(() => orient.map((v, i) => (v < 0 ? card.querySelector(`.pq[data-o="${i}"]`) : null)).filter(Boolean));
@@ -828,14 +893,14 @@ export function init() {
     const contactValue = about.contact.trim().slice(0, 120);
     const payload = {
       type: 'passport', v: API, id,
-      a: answers.join(''), o: orient.map((v) => Math.max(0, v)).join(''),
+      a: answers.join(''), o: orient.map((v) => Math.max(0, v)).join(''), al: also.join(''),
       goal: about.goal, sex: about.sex, seek: about.goal.includes('r') ? about.seek : '',
       contact: contactValue, notify: !!contactValue, consent: true,
       share, pub: share ? pub() : '', ref: invite ? invite.ref : '',
       website: card.querySelector('[name="website"]').value, elapsed: Date.now() - opened,
     };
     if (open === null) await loadStats();
-    if (!accepts) {
+    if (!ready(payload)) {
       store.set(KEY.pending, payload);
       finish('Паспорт сохранён на этом устройстве и уйдёт в базу сам, когда вы снова зайдёте на сайт.', 'ok');
       return;
@@ -881,7 +946,7 @@ export function init() {
       || (sendContact() && (editing.drop || about.contact.trim() !== o.contact));
   }
   const sensorChanged = (i) => answers.slice(i * 6, i * 6 + 6).some((v, k) => v !== editing.orig.a[i * 6 + k]);
-  const orientChanged = () => orient.some((v, i) => v !== editing.orig.o[i]);
+  const orientChanged = () => orient.some((v, i) => v !== editing.orig.o[i] || also[i] !== editing.orig.al[i]);
 
   function startEdit() {
     const mine = own();
@@ -894,11 +959,12 @@ export function init() {
     const str = (v) => (typeof v === 'string' ? v : '');
     answers = mine.a.slice();
     orient = mine.o.slice();
+    also = mine.al.slice();
     Object.assign(about, { sex: mine.sex, goal: str(known.goal), seek: str(known.seek), contact: str(known.contact) });
     editing = {
       section: null, snap: null, drop: false, touched: {}, started: Date.now(),
       known: { goal: typeof known.goal === 'string', contact: typeof known.contact === 'string' },
-      orig: { a: answers.slice(), o: orient.slice(), sex: about.sex, goal: about.goal, seek: about.goal.includes('r') ? about.seek : '', contact: about.contact },
+      orig: { a: answers.slice(), o: orient.slice(), al: also.slice(), sex: about.sex, goal: about.goal, seek: about.goal.includes('r') ? about.seek : '', contact: about.contact },
     };
     render();
   }
@@ -906,7 +972,7 @@ export function init() {
   function renderEdit() {
     const p = profile(answers);
     const changed = SENSORS.some((_, i) => sensorChanged(i)) || orientChanged() || aboutDiff();
-    const code = orient.map((v, i) => (v > 0 && optionOf(i, v) ? optionOf(i, v)[1] : '—')).join('·<wbr>');
+    const code = orientCode(orient, also);
     const goalText = sendGoal() ? (GOALS.filter(([v]) => about.goal.includes(v)).map(([, l]) => l.toLowerCase()).join(' и ') || 'не указано') : '';
     const sexText = about.sex ? (SEX.find(([v]) => v === about.sex) || ['', ''])[1].toLowerCase() : '';
     const contactText = editing.drop ? 'контакт убрать' : sendContact() ? (about.contact.trim() ? 'контакт оставлен' : 'без контакта') : '';
@@ -929,7 +995,7 @@ export function init() {
       <p class="pp__msg" data-msg hidden></p>
     </div>`;
     card.querySelectorAll('[data-sec]').forEach((b) => b.addEventListener('click', () => {
-      editing.snap = { a: answers.slice(), o: orient.slice(), about: Object.assign({}, about), touched: Object.assign({}, editing.touched), drop: editing.drop };
+      editing.snap = { a: answers.slice(), o: orient.slice(), al: also.slice(), about: Object.assign({}, about), touched: Object.assign({}, editing.touched), drop: editing.drop };
       editing.section = Number(b.dataset.sec);
       render();
     }));
@@ -937,6 +1003,7 @@ export function init() {
       const o = editing.orig;
       answers = o.a.slice();
       orient = o.o.slice();
+      also = o.al.slice();
       Object.assign(about, { sex: o.sex, goal: o.goal, seek: o.seek, contact: o.contact });
       editing = null;
       step = STEPS + 1;
@@ -951,6 +1018,7 @@ export function init() {
     if (snap) {
       answers = snap.a;
       orient = snap.o;
+      also = snap.al;
       Object.assign(about, snap.about);
       editing.touched = snap.touched;
       editing.drop = snap.drop;
@@ -967,7 +1035,7 @@ export function init() {
     const done = store.get(KEY.done);
     const pending = store.get(KEY.pending);
     const prev = { about: done ? done.about : null };
-    const fields = { a: answers.join(''), o: orient.map((v) => Math.max(0, v)).join(''), sex: about.sex };
+    const fields = { a: answers.join(''), o: orient.map((v) => Math.max(0, v)).join(''), al: also.join(''), sex: about.sex };
     if (sendGoal()) { fields.goal = about.goal; fields.seek = about.goal.includes('r') ? about.seek : ''; }
     if (sendContact()) { const c = editing.drop ? '' : about.contact.trim().slice(0, 120); fields.contact = c; fields.notify = !!c; }
 
@@ -995,7 +1063,7 @@ export function init() {
       close(text + NEWCODE);
     };
     if (open === null) await loadStats();
-    if (!acceptsEdit) { later('Изменения сохранены и уйдут в базу сами при следующем визите.'); return; }
+    if (!ready(payload)) { later('Изменения сохранены и уйдут в базу сами при следующем визите.'); return; }
     const button = card.querySelector('[data-save]');
     button.disabled = true;
     showMsg('Сохраняем…', '');
@@ -1029,7 +1097,7 @@ export function init() {
     const p = profile(answers);
     const names = p.top.map((i) => SENSORS[i].name);
     const main = names.length === 1 ? `Ваш главный датчик&nbsp;— <em>${names[0]}</em>` : `Ваши главные датчики&nbsp;— <em>${list(names)}</em>`;
-    const code = orient.map((v, i) => (v > 0 && optionOf(i, v) ? optionOf(i, v)[1] : '—')).join('·<wbr>');
+    const code = orientCode(orient, also);
     card.innerHTML = `<div class="pr">
       <div><p class="pr__h">Ваш когнитивный паспорт</p><h3 class="pr__main">${main}.</h3>
         <p class="pp__intro">Сильнее всего у вас режим «${MODES[p.bestMode].name}» — ${MODES[p.bestMode].hint}.</p></div>
@@ -1046,7 +1114,7 @@ export function init() {
         }).join('')}`).join('')}
       </div></div>
       <div><p class="pr__h">Ориентации · код <span class="pr__code">${code}</span></p><ul class="pr__orient">
-        ${ORIENTATIONS.map((o, i) => `<li>${o.name}: <b>${orient[i] > 0 && optionOf(i, orient[i]) ? esc(optionOf(i, orient[i])[2]) : '—'}</b></li>`).join('')}</ul></div>
+        ${ORIENTATIONS.map((o, i) => `<li>${o.name}: <b>${orient[i] > 0 && optionOf(i, orient[i]) ? esc(optionOf(i, orient[i])[2]) : '—'}</b>${also[i] > 0 && optionOf(i, also[i]) ? `<small> · тоже подходит: ${esc(optionOf(i, also[i])[2])}</small>` : ''}</li>`).join('')}</ul></div>
       ${finalNote ? `<p class="pp__msg" data-state="${finalNote.state}">${esc(finalNote.text)}</p>` : ''}
       <div class="pp__nav">${own() ? '<button type="button" class="btn btn--line" data-edit>Изменить ответы</button>' : ''}<button type="button" class="btn btn--line" data-again>Пройти заново</button>
         <a class="btn btn--shine" href="#match">${invite ? 'Смотреть совместимость ↓' : 'Проверить совместимость ↓'}</a></div>
@@ -1055,7 +1123,7 @@ export function init() {
     const ed = card.querySelector('[data-edit]');
     if (ed) ed.addEventListener('click', startEdit);
     card.querySelector('[data-again]').addEventListener('click', () => {
-      answers = Array(N).fill(0); orient = Array(6).fill(-1); save();
+      reset();
       begin();
     });
   }
@@ -1085,9 +1153,11 @@ export function init() {
     const c = compare(x, y, md);
     const toneA = tone(x.sex, 'a');
     const toneB = tone(y.sex, 'b');
+    const pick = (main, more) => `<b>${esc(main)}</b>${more ? ` <small>(тоже ${esc(more.toLowerCase())})</small>` : ''}`;
     const row = (r) => {
       if (r.state === 'same') return `<li class="is-same"><i>✓</i><span>${r.name}: <b>${esc(r.me)}</b> — у обоих</span></li>`;
-      if (r.state === 'diff') return `<li class="is-diff"><i>≠</i><span>${r.name}: ${esc(A.who)} — <b>${esc(r.me)}</b>, ${esc(B.who)} — <b>${esc(r.other)}</b></span></li>`;
+      if (r.state === 'part') return `<li class="is-part"><i>≈</i><span>${r.name}: ${esc(A.who)} — ${pick(r.me, r.meAlso)}, ${esc(B.who)} — ${pick(r.other, r.otherAlso)}. Подходит обоим: <b>${esc(r.both)}</b></span></li>`;
+      if (r.state === 'diff') return `<li class="is-diff"><i>≠</i><span>${r.name}: ${esc(A.who)} — ${pick(r.me, r.meAlso)}, ${esc(B.who)} — ${pick(r.other, r.otherAlso)}</span></li>`;
       if (r.state === 'off') return `<li class="is-off"><i>·</i><span>${r.name}: для дружбы не учитываем</span></li>`;
       return `<li><i>—</i><span>${r.name}: не сравнить, кто-то не захотел отвечать</span></li>`;
     };
@@ -1098,7 +1168,7 @@ export function init() {
           <label><input type="radio" name="${group}" value="friends"${md === 'friends' ? ' checked' : ''}><span>Как друзья</span></label>
         </div></div>
       <div><p class="cmp__score"><b>${c.total}%</b><span>${md === 'friends' ? 'совпадение как друзей' : 'совместимость'}</span></p>
-        <p class="cmp__parts"><span>Восприятие: <b>${c.perception}%</b></span><span>Ориентации: <b>${c.asked ? `${c.same} из ${c.asked}` : 'не с чем сравнить'}</b></span></p></div>
+        <p class="cmp__parts"><span>Восприятие: <b>${c.perception}%</b></span><span>Ориентации: <b>${c.asked ? `${c.same} из ${c.asked}${c.part ? `, ещё ${c.part} частично` : ''}` : 'не с чем сравнить'}</b></span></p></div>
       <div><p class="pr__h">Датчики: как вспоминаете, воспринимаете и представляете</p>
         <p class="cmp__legend"><span class="radar--${toneA}">${esc(A.who)}</span><span class="radar--${toneB} is-second">${esc(B.who)}</span></p>
         ${radars([{ grid: c.grids[0], name: A.Who, tone: toneA }, { grid: c.grids[1], name: B.Who, tone: toneB }], c.byMode)}
@@ -1112,7 +1182,7 @@ export function init() {
   }
 
   function shareView(mine) {
-    const code = encode(mine.a, mine.o);
+    const code = encode(mine.a, mine.o, mine.al);
     const who = invite ? invite.name || 'партнёр' : '';
     const lead = invite
       ? `Отправьте свою ссылку в ответ — тогда сравнение увидит и ${esc(who)}.`
@@ -1213,16 +1283,16 @@ export function init() {
       if (!found[0] || !found[1]) {
         msg.textContent = !found[0] && !found[1] ? 'Оба кода не распознаны.' : `${found[0] ? 'Второй' : 'Первый'} код не распознан.`;
         msg.textContent += !found[0] && !found[1]
-          ? ' Проверьте, что скопировали их целиком: 28 знаков или ссылку.'
-          : ' Проверьте, что скопировали его целиком: 28 знаков или ссылку.';
+          ? ' Проверьте, что скопировали их целиком.'
+          : ' Проверьте, что скопировали его целиком.';
         return;
       }
       if (found[0].code === found[1].code) { msg.textContent = 'Это один и тот же код. Вставьте два разных.'; return; }
-      const myCode = mine ? encode(mine.a, mine.o) : '';
+      const myCode = mine ? encode(mine.a, mine.o, mine.al) : '';
       let people = found.map((f) => {
         const d = decode(f.code);
         const me = f.code === myCode;
-        return { x: { a: d.a, o: d.o, sex: f.sex || (me ? mine.sex : '') }, me, name: f.name };
+        return { x: { a: d.a, o: d.o, al: d.al, sex: f.sex || (me ? mine.sex : '') }, me, name: f.name };
       });
       if (people[1].me) people = [people[1], people[0]];   // «вы» — всегда первым
       const someoneIsMe = people[0].me;
@@ -1243,7 +1313,7 @@ export function init() {
     box.querySelectorAll('[data-fill]').forEach((b) => b.addEventListener('click', () => {
       if (!share) { share = true; store.set(KEY.share, true); }
       const old = legacy();
-      if (old && step === 0) { answers = old.a; orient = old.o.map((v, i) => (v === 0 || optionOf(i, v) ? v : -1)); save(); }
+      if (old && step === 0) { answers = old.a; orient = old.o.map((v, i) => (v === 0 || optionOf(i, v) ? v : -1)); also = NONE.slice(); save(); }
       if (step === 0) begin();
       else document.getElementById('passport').scrollIntoView({ block: 'start' });
     }));
@@ -1266,7 +1336,7 @@ export function init() {
     const nameInput = box.querySelector('[name="invname"]');
     if (nameInput) nameInput.addEventListener('input', () => { name = cleanName(nameInput.value); store.set(KEY.name, name); refreshLink(box, mine); });
     box.querySelectorAll('[data-act]').forEach((el) => el.addEventListener('click', async (e) => {
-      const code = encode(mine.a, mine.o);
+      const code = encode(mine.a, mine.o, mine.al);
       const link = inviteLink(code);
       const text = inviteText(code);
       if (el.dataset.act === 'share') {
@@ -1286,8 +1356,8 @@ export function init() {
       const found = parseInvite(e.target.elements.code.value);
       msg.hidden = false;
       msg.dataset.state = 'error';
-      if (!found) { msg.textContent = 'Код не распознан. Проверьте, что скопировали его целиком: 28 знаков или ссылку.'; return; }
-      if (mine && found.code === encode(mine.a, mine.o)) { msg.textContent = 'Это ваш собственный код. Нужен код партнёра или друга.'; return; }
+      if (!found) { msg.textContent = 'Код не распознан. Проверьте, что скопировали его целиком.'; return; }
+      if (mine && found.code === encode(mine.a, mine.o, mine.al)) { msg.textContent = 'Это ваш собственный код. Нужен код партнёра или друга.'; return; }
       invite = found;
       selfLink = false;
       mode = found.kind === 'friends' ? 'friends' : mode;
@@ -1301,7 +1371,7 @@ export function init() {
   }
 
   function refreshLink(box, mine) {
-    const code = encode(mine.a, mine.o);
+    const code = encode(mine.a, mine.o, mine.al);
     const link = inviteLink(code);
     const text = inviteText(code);
     box.querySelector('[data-link]').value = link;
