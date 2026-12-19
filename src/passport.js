@@ -21,6 +21,7 @@
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw3prdqhFkwQ0mgXP2lLKBcCVZZi8ldUKVry2OENw6DZ6exK_TPCIzxFZ-R8O1HrZfl/exec';
 const SHOW_STATS_FROM = 20;
 const API = 3;   // версия скрипта, которая принимает паспорт из 48 ответов
+const API_EDIT = 4;   // и которая умеет правку: чего нет в запросе, остаётся как было
 
 // Шкалы — как в когнитивном паспорте DCL (dcl832.click/passport/).
 const SCALES = {
@@ -202,6 +203,17 @@ function legacy() {
   const a = fit(src.a);
   const o = digits(src.o, 6);
   return a.some((v) => v) && o.length === 6 ? { a, o } : null;
+}
+
+// Что запомнить на устройстве после отправки: ответы, пол и то, что известно из «О вас»
+// (цель и контакт — чтобы показать их при правке). extra.about — что было известно раньше.
+function doneFrom(p, extra = {}) {
+  const about = Object.assign({}, extra.about || {});
+  if (typeof p.goal === 'string') { about.goal = p.goal; about.seek = p.seek || ''; }
+  if (typeof p.contact === 'string') about.contact = p.contact;
+  const out = { a: p.a, o: p.o, sex: p.sex || '', at: Date.now(), shared: !!p.share, about };
+  if (extra.restored) out.restored = true;
+  return out;
 }
 
 // ── код паспорта ─────────────────────────────────────
@@ -415,8 +427,11 @@ export function init() {
   let pair2 = null;          // «сравнить два кода» — только в памяти, ничего не сохраняем
   let mode2 = 'pair';
   let restoredNote = false;  // паспорт только что открыли по коду из блока совместимости
+  let editing = null;        // правка паспорта по разделам: {section, orig, known, touched, snap, drop, started}
+  let acceptsEdit = false;   // принимает ли скрипт правку
 
-  const save = () => store.set(KEY.draft, { a: answers, o: orient, about });
+  // Черновик — только для нового паспорта; правка его не трогает.
+  const save = () => { if (!editing) store.set(KEY.draft, { a: answers, o: orient, about }); };
   const card = document.createElement('div');
   card.className = 'pp';
   root.replaceChildren(card);
@@ -443,6 +458,7 @@ export function init() {
       const data = await res.json();
       open = !!(data && data.passports);
       accepts = open && Number(data.v) >= API;
+      acceptsEdit = open && Number(data.v) >= API_EDIT;
       if (!open) { counter.hidden = true; return; }
       const n = Number(data.count) || 0;
       counter.innerHTML = n
@@ -460,6 +476,7 @@ export function init() {
     } catch (e) {
       open = false;
       accepts = false;
+      acceptsEdit = false;
       counter.hidden = true;
     }
   }
@@ -475,6 +492,7 @@ export function init() {
     const pending = store.get(KEY.pending);
     // Паспорт из ранней версии ждёт, пока человек ответит на новые вопросы.
     if (!pending || !accepts || digits(pending.a, N).length !== N) return;
+    if (pending.keep && !acceptsEdit) return;
     const body = Object.assign({}, pending, {
       v: API, a: digits(pending.a, N).join(''), elapsed: Math.max(3000, Number(pending.elapsed) || 0),
     });
@@ -484,7 +502,7 @@ export function init() {
       const r = await post(body);
       if (r && r.ok) {
         store.del(KEY.pending);
-        store.set(KEY.done, { a: body.a, o: body.o, sex: body.sex || '', at: Date.now(), shared: !!body.share });
+        store.set(KEY.done, doneFrom(body, { about: (store.get(KEY.done) || {}).about }));
         loadStats();
         renderMatch();
       }
@@ -504,7 +522,13 @@ export function init() {
 
   // ── экраны паспорта ──
   function render(focus = true) {
-    if (step === 0) renderStart();
+    if (editing) {
+      const k = editing.section;
+      if (k === null) renderEdit();
+      else if (k < SENSORS.length) renderSensor(k);
+      else if (k === SENSORS.length) renderOrientations();
+      else renderAbout();
+    } else if (step === 0) renderStart();
     else if (step <= SENSORS.length) renderSensor(step - 1);
     else if (step === SENSORS.length + 1) renderOrientations();
     else if (step === STEPS) renderAbout();
@@ -519,6 +543,7 @@ export function init() {
 
   function progress() {
     const titles = [...SENSORS.map((s) => s.name), 'Ориентации', 'О вас'];
+    if (editing) return `<div class="pp__progress"><p class="pp__step"><b>Правка паспорта</b><span>${titles[editing.section]}</span></p></div>`;
     return `<div class="pp__progress"><p class="pp__step"><b>Шаг ${step} из ${STEPS}</b><span>${titles[step - 1]}</span></p>
       <div class="pp__bar"><i style="width:${Math.round((step / STEPS) * 100)}%"></i></div></div>`;
   }
@@ -531,6 +556,10 @@ export function init() {
   }
 
   function nav(nextLabel = 'Дальше →') {
+    if (editing) {
+      return `<div class="pp__nav"><button type="button" class="btn btn--line" data-back>← Отменить</button>
+      <button type="button" class="btn btn--shine" data-next>Готово</button></div>`;
+    }
     return `<div class="pp__nav"><button type="button" class="btn btn--line" data-back>← Назад</button>
       <button type="button" class="btn btn--shine" data-next>${nextLabel}</button></div>`;
   }
@@ -564,7 +593,7 @@ export function init() {
           : '<p>Отвечайте как есть, а не как «правильно». Здесь нет хороших и плохих ответов: любое сочетание — вариант нормы.</p>'}
       <div class="pp__nav" style="margin-top:4px">
         <button type="button" class="btn btn--shine" data-begin>${done || pending ? 'Пройти заново' : started ? 'Продолжить' : 'Заполнить паспорт'}</button>
-        ${done || pending ? '<button type="button" class="btn btn--line" data-result>Мой результат</button>' : '<button type="button" class="btn btn--line" data-have>У меня уже есть код</button>'}
+        ${done || pending ? `<button type="button" class="btn btn--line" data-result>Мой результат</button>${own() ? '<button type="button" class="btn btn--line" data-edit>Изменить ответы</button>' : ''}` : '<button type="button" class="btn btn--line" data-have>У меня уже есть код</button>'}
       </div>
       ${done || pending ? '' : `<div class="pp__restore" data-restore hidden>
         <p>Проходили паспорт в другом браузере или на другом устройстве? Вставьте свой код или свою ссылку-приглашение — паспорт откроется здесь, проходить заново не нужно.</p>
@@ -580,6 +609,8 @@ export function init() {
       if (!box.hidden) box.querySelector('input').focus();
     });
     wireRestore(card, 'passport');
+    const ed = card.querySelector('[data-edit]');
+    if (ed) ed.addEventListener('click', startEdit);
     const r = card.querySelector('[data-result]');
     if (r) r.addEventListener('click', () => {
       const mine = own();
@@ -701,36 +732,73 @@ export function init() {
 
   function renderAbout() {
     const radios = (key, options) => options.map(([value, label]) => `<label${value ? '' : ' class="chips__skip"'}><input type="radio" name="${key}" value="${value}"${about[key] === value ? ' checked' : ''}><span>${label}</span></label>`).join('');
+    // При правке цели и контакта может не быть на устройстве: тогда пустое поле — «оставить как было».
+    const goalUnknown = editing && !editing.known.goal;
+    const contactUnknown = editing && !editing.known.contact;
     card.innerHTML = `${progress()}<h3>О вас — по желанию</h3>
-      <p class="pp__intro">Это поможет будущей свахе. Можно ничего не указывать.</p>
+      <p class="pp__intro">${editing ? 'Поменяйте только то, что хотите.' : 'Это поможет будущей свахе. Можно ничего не указывать.'}</p>
       <fieldset class="pq"><legend>Что ищете</legend><div class="chips">
         ${GOALS.map(([value, label, hint]) => `<label><input type="checkbox" name="goal" value="${value}"${about.goal.includes(value) ? ' checked' : ''}><span>${label}<small>${hint}</small></span></label>`).join('')}
-      </div></fieldset>
+      </div>${goalUnknown ? '<small class="pp__keep">Если ничего не отмечать, в базе останется как было.</small>' : ''}</fieldset>
       <fieldset class="pq"><legend>Я</legend><div class="chips">${radios('sex', SEX)}</div></fieldset>
       <fieldset class="pq" data-seek${about.goal.includes('r') ? '' : ' hidden'}><legend>Для отношений ищу</legend><div class="chips">${radios('seek', SEEK)}</div></fieldset>
       <label class="pp__field">Контакт для совпадения
-        <input type="text" name="contact" maxlength="120" autocomplete="off" placeholder="@telegram, телефон или почта" value="${esc(about.contact)}">
+        <input type="text" name="contact" maxlength="120" autocomplete="off" placeholder="${contactUnknown ? 'Оставьте пустым — останется прежний' : '@telegram, телефон или почта'}" value="${esc(about.contact)}"${editing && editing.drop ? ' disabled' : ''}>
         <small>Напишем, только если найдётся совпадение. Наружу контакт не показываем.</small></label>
-      <label class="pp__check" data-consent><input type="checkbox" name="consent"><span>Разрешаю хранить мои ответы, чтобы искать совпадения. Знаю, что могу попросить удалить их, написав автору.</span></label>
+      ${contactUnknown ? `<label class="pp__check"><input type="checkbox" name="dropcontact"${editing.drop ? ' checked' : ''}><span>Убрать мой контакт из базы</span></label>` : ''}
+      ${editing ? '' : `<label class="pp__check" data-consent><input type="checkbox" name="consent"><span>Разрешаю хранить мои ответы, чтобы искать совпадения. Знаю, что могу попросить удалить их, написав автору.</span></label>
       <label class="pp__check"><input type="checkbox" name="share"${share ? ' checked' : ''}><span>Хочу проверить совместимость с партнёром или другом: дайте мне ссылку-приглашение. Тот, кому я её отправлю, увидит мои датчики и ориентации.</span></label>
-      <div class="pp__trap" aria-hidden="true"><label>Сайт <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="pp__trap" aria-hidden="true"><label>Сайт <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>`}
       ${nav('Сохранить паспорт')}
       <p class="pp__msg" data-msg hidden></p>`;
+    const touch = (k) => { if (editing) editing.touched[k] = true; };
     card.querySelectorAll('[name="goal"]').forEach((input) => input.addEventListener('change', () => {
       about.goal = GOALS.map(([v]) => v).filter((v) => card.querySelector(`[name="goal"][value="${v}"]`).checked).join('');
       card.querySelector('[data-seek]').hidden = !about.goal.includes('r');
+      touch('goal');
       save();
     }));
-    card.querySelectorAll('[name="sex"], [name="seek"]').forEach((input) => input.addEventListener('change', () => { about[input.name] = input.value; save(); }));
+    card.querySelectorAll('[name="sex"], [name="seek"]').forEach((input) => input.addEventListener('change', () => {
+      about[input.name] = input.value;
+      if (input.name === 'seek') touch('goal');
+      save();
+    }));
     const contact = card.querySelector('[name="contact"]');
-    contact.addEventListener('input', () => { about.contact = contact.value; save(); });
+    contact.addEventListener('input', () => { about.contact = contact.value; touch('contact'); save(); });
+    const drop = card.querySelector('[name="dropcontact"]');
+    if (drop) drop.addEventListener('change', () => {
+      editing.drop = drop.checked;
+      contact.disabled = drop.checked;
+      if (drop.checked) { about.contact = ''; contact.value = ''; }
+    });
+    if (editing) {
+      card.querySelector('[data-back]').addEventListener('click', undoSection);
+      card.querySelector('[data-next]').addEventListener('click', () => {
+        if (/[<>]/.test(about.contact)) { showMsg('Уберите из контакта знаки < и >.', 'error'); return; }
+        editing.section = null;
+        render();
+      });
+      return;
+    }
     card.querySelector('[name="share"]').addEventListener('change', (e) => { share = e.target.checked; store.set(KEY.share, share); });
     card.querySelector('[data-back]').addEventListener('click', () => { step -= 1; render(); });
     card.querySelector('[data-next]').addEventListener('click', submit);
   }
 
+  function showMsg(text, state) {
+    const msg = card.querySelector('[data-msg]');
+    if (!msg) return;
+    msg.hidden = false;
+    msg.dataset.state = state;
+    msg.textContent = text;
+  }
+
   function wireNav(missing) {
-    card.querySelector('[data-back]').addEventListener('click', () => { step -= 1; render(); });
+    card.querySelector('[data-back]').addEventListener('click', () => {
+      if (editing) { undoSection(); return; }
+      step -= 1;
+      render();
+    });
     card.querySelector('[data-next]').addEventListener('click', () => {
       const gaps = missing();
       if (gaps.length) {
@@ -740,6 +808,7 @@ export function init() {
         if (first) first.focus({ preventScroll: true });
         return;
       }
+      if (editing) { editing.section = null; render(); return; }
       step += 1;
       render();
     });
@@ -778,7 +847,7 @@ export function init() {
     try {
       const r = await post(payload);
       if (r && r.ok) {
-        store.set(KEY.done, { a: payload.a, o: payload.o, sex: payload.sex, at: Date.now(), shared: share });
+        store.set(KEY.done, doneFrom(payload));
         store.del(KEY.pending);
         loadStats();
         finish(r.updated ? 'Паспорт обновлён. Спасибо!' : 'Паспорт в базе. Спасибо!', 'ok');
@@ -790,6 +859,159 @@ export function init() {
       store.set(KEY.pending, payload);
       msg.dataset.state = 'error';
       msg.textContent = 'Нет связи с базой. Паспорт сохранён на этом устройстве и уйдёт сам при следующем визите.';
+    }
+    button.disabled = false;
+  }
+
+  // ── правка паспорта по разделам ──
+  // Обновить строку в базе можно только оттуда, где паспорт проходили: там лежит её секретный ключ.
+  function canSync() {
+    const id = store.get(KEY.id);
+    const done = store.get(KEY.done);
+    return typeof id === 'string' && /^[0-9a-f]{24}$/.test(id) && !(done && done.restored);
+  }
+  // Цель и контакт отправляем, только если знаем их на устройстве или человек их указал.
+  const sendGoal = () => editing.known.goal || (editing.touched.goal && about.goal !== '');
+  const sendContact = () => editing.known.contact || editing.drop || about.contact.trim() !== '';
+  function aboutDiff() {
+    const o = editing.orig;
+    const seek = about.goal.includes('r') ? about.seek : '';
+    return about.sex !== o.sex
+      || (sendGoal() && (about.goal !== o.goal || seek !== o.seek))
+      || (sendContact() && (editing.drop || about.contact.trim() !== o.contact));
+  }
+  const sensorChanged = (i) => answers.slice(i * 6, i * 6 + 6).some((v, k) => v !== editing.orig.a[i * 6 + k]);
+  const orientChanged = () => orient.some((v, i) => v !== editing.orig.o[i]);
+
+  function startEdit() {
+    const mine = own();
+    if (!mine) return;
+    const done = store.get(KEY.done);
+    const pending = store.get(KEY.pending);
+    // Что известно о цели и контакте: у новых паспортов и после правок — из done.about,
+    // у паспорта, который ещё не ушёл в базу, — из него самого.
+    const known = done ? Object.assign({}, done.about) : pending ? { goal: pending.goal || '', seek: pending.seek || '', contact: pending.contact || '' } : {};
+    const str = (v) => (typeof v === 'string' ? v : '');
+    answers = mine.a.slice();
+    orient = mine.o.slice();
+    Object.assign(about, { sex: mine.sex, goal: str(known.goal), seek: str(known.seek), contact: str(known.contact) });
+    editing = {
+      section: null, snap: null, drop: false, touched: {}, started: Date.now(),
+      known: { goal: typeof known.goal === 'string', contact: typeof known.contact === 'string' },
+      orig: { a: answers.slice(), o: orient.slice(), sex: about.sex, goal: about.goal, seek: about.goal.includes('r') ? about.seek : '', contact: about.contact },
+    };
+    render();
+  }
+
+  function renderEdit() {
+    const p = profile(answers);
+    const changed = SENSORS.some((_, i) => sensorChanged(i)) || orientChanged() || aboutDiff();
+    const code = orient.map((v, i) => (v > 0 && optionOf(i, v) ? optionOf(i, v)[1] : '—')).join('·<wbr>');
+    const goalText = sendGoal() ? (GOALS.filter(([v]) => about.goal.includes(v)).map(([, l]) => l.toLowerCase()).join(' и ') || 'не указано') : '';
+    const sexText = about.sex ? (SEX.find(([v]) => v === about.sex) || ['', ''])[1].toLowerCase() : '';
+    const contactText = editing.drop ? 'контакт убрать' : sendContact() ? (about.contact.trim() ? 'контакт оставлен' : 'без контакта') : '';
+    const aboutText = [sexText, goalText ? `ищете: ${goalText}` : '', contactText].filter(Boolean).join(' · ') || 'пол, цель, контакт';
+    const item = (k, name, vals, on, wide) => `<li${wide ? ' class="pe__wide"' : ''}><button type="button" class="pe__item${on ? ' is-changed' : ''}" data-sec="${k}">
+      <span class="pe__name">${name}${on ? '<em>изменено</em>' : ''}</span><span class="pe__vals">${vals}</span><span class="pe__go" aria-hidden="true"><span>Изменить&nbsp;</span>→</span></button></li>`;
+    card.innerHTML = `<div class="pe">
+      <div><p class="pr__h">Правка паспорта</p><h3>Что хотите изменить?</h3>
+        <p class="pp__intro">Выберите раздел — откроются ваши ответы. Поменяйте нужное, остальное останется как было.</p></div>
+      <p class="pe__legend">${TIMELINE.map((k) => `<span class="f-${MODES[k].key}">${MODES[k].icon}${MODES[k].name}</span>`).join('')}</p>
+      <ul class="pe__list">
+        ${SENSORS.map((sensor, i) => item(i, sensor.name, TIMELINE.map((k) => `<span class="f-${MODES[k].key}" title="${MODES[k].name}">${p.grid[i][k]}</span>`).join(''), sensorChanged(i))).join('')}
+        ${item(SENSORS.length, 'Ориентации', `<span class="pe__code">${code}</span>`, orientChanged(), true)}
+        ${item(SENSORS.length + 1, 'О вас', `<span class="pe__about">${esc(aboutText)}</span>`, aboutDiff(), true)}
+      </ul>
+      ${canSync() ? '' : '<p class="pe__note">Паспорт открыт здесь по коду, поэтому изменения сохранятся только на этом устройстве: результат и код обновятся, а в базе останется прежняя версия. Обновить базу можно в том браузере, где вы проходили паспорт.</p>'}
+      ${changed ? '<p class="pe__note">После сохранения код и ссылка-приглашение изменятся: по старой ссылке будет видна прежняя версия паспорта.</p>' : ''}
+      <div class="pp__nav"><button type="button" class="btn btn--line" data-cancel>Отменить правку</button>
+        <button type="button" class="btn btn--shine" data-save>Сохранить паспорт</button></div>
+      <p class="pp__msg" data-msg hidden></p>
+    </div>`;
+    card.querySelectorAll('[data-sec]').forEach((b) => b.addEventListener('click', () => {
+      editing.snap = { a: answers.slice(), o: orient.slice(), about: Object.assign({}, about), touched: Object.assign({}, editing.touched), drop: editing.drop };
+      editing.section = Number(b.dataset.sec);
+      render();
+    }));
+    card.querySelector('[data-cancel]').addEventListener('click', () => {
+      const o = editing.orig;
+      answers = o.a.slice();
+      orient = o.o.slice();
+      Object.assign(about, { sex: o.sex, goal: o.goal, seek: o.seek, contact: o.contact });
+      editing = null;
+      step = STEPS + 1;
+      render();
+    });
+    card.querySelector('[data-save]').addEventListener('click', saveEdit);
+  }
+
+  // «← Отменить» в разделе: возвращаем раздел как было до входа в него.
+  function undoSection() {
+    const snap = editing.snap;
+    if (snap) {
+      answers = snap.a;
+      orient = snap.o;
+      Object.assign(about, snap.about);
+      editing.touched = snap.touched;
+      editing.drop = snap.drop;
+    }
+    editing.section = null;
+    render();
+  }
+
+  async function saveEdit() {
+    const same = !aboutDiff() && !orientChanged() && !SENSORS.some((_, i) => sensorChanged(i));
+    const close = (text) => { editing = null; finish(text, 'ok'); };
+    if (same) { close('Вы ничего не изменили.'); return; }
+    const NEWCODE = ' Ваш код и ссылка-приглашение изменились — отправляйте новую.';
+    const done = store.get(KEY.done);
+    const pending = store.get(KEY.pending);
+    const prev = { about: done ? done.about : null };
+    const fields = { a: answers.join(''), o: orient.map((v) => Math.max(0, v)).join(''), sex: about.sex };
+    if (sendGoal()) { fields.goal = about.goal; fields.seek = about.goal.includes('r') ? about.seek : ''; }
+    if (sendContact()) { const c = editing.drop ? '' : about.contact.trim().slice(0, 120); fields.contact = c; fields.notify = !!c; }
+
+    // Паспорт ещё не ушёл в базу — правим его самого, он уйдёт целиком.
+    if (!done && pending && !pending.keep) {
+      store.set(KEY.pending, Object.assign({}, pending, fields));
+      close('Изменения сохранены. Паспорт уйдёт в базу сам, когда вы снова зайдёте на сайт.');
+      return;
+    }
+    // Паспорт открыт по коду: ключа строки здесь нет, правим только на устройстве.
+    if (!canSync()) {
+      store.set(KEY.done, doneFrom(Object.assign({ share: !!(done && done.shared) }, fields), { about: prev.about, restored: !!(done && done.restored) }));
+      close('Изменения сохранены на этом устройстве. В базе осталась прежняя версия: обновить её можно в том браузере, где вы проходили паспорт.' + NEWCODE);
+      return;
+    }
+    const shared = share || !!(done && done.shared);
+    let payload = Object.assign({ type: 'passport', v: API, id: store.get(KEY.id), keep: true }, fields, {
+      consent: true, share: shared, pub: shared ? pub() : '', ref: '', website: '', elapsed: Math.max(3000, Date.now() - editing.started),
+    });
+    // Прежняя правка ещё ждёт отправки — новая её дополняет, а не стирает.
+    if (pending && pending.keep) payload = Object.assign({}, pending, payload);
+    const later = (text) => {
+      store.set(KEY.pending, payload);
+      store.set(KEY.done, doneFrom(payload, prev));
+      close(text + NEWCODE);
+    };
+    if (open === null) await loadStats();
+    if (!acceptsEdit) { later('Изменения сохранены и уйдут в базу сами при следующем визите.'); return; }
+    const button = card.querySelector('[data-save]');
+    button.disabled = true;
+    showMsg('Сохраняем…', '');
+    try {
+      const r = await post(payload);
+      if (r && r.ok) {
+        store.del(KEY.pending);
+        store.set(KEY.done, doneFrom(payload, prev));
+        loadStats();
+        close('Паспорт обновлён.' + NEWCODE);
+        return;
+      }
+      showMsg(r && r.error === 'busy' ? 'Сейчас слишком много анкет. Попробуйте через несколько минут.' : 'Не получилось сохранить. Попробуйте ещё раз.', 'error');
+    } catch (e) {
+      later('Нет связи с базой. Изменения сохранены на этом устройстве и уйдут сами при следующем визите.');
+      return;
     }
     button.disabled = false;
   }
@@ -826,10 +1048,12 @@ export function init() {
       <div><p class="pr__h">Ориентации · код <span class="pr__code">${code}</span></p><ul class="pr__orient">
         ${ORIENTATIONS.map((o, i) => `<li>${o.name}: <b>${orient[i] > 0 && optionOf(i, orient[i]) ? esc(optionOf(i, orient[i])[2]) : '—'}</b></li>`).join('')}</ul></div>
       ${finalNote ? `<p class="pp__msg" data-state="${finalNote.state}">${esc(finalNote.text)}</p>` : ''}
-      <div class="pp__nav"><button type="button" class="btn btn--line" data-again>Пройти заново</button>
+      <div class="pp__nav">${own() ? '<button type="button" class="btn btn--line" data-edit>Изменить ответы</button>' : ''}<button type="button" class="btn btn--line" data-again>Пройти заново</button>
         <a class="btn btn--shine" href="#match">${invite ? 'Смотреть совместимость ↓' : 'Проверить совместимость ↓'}</a></div>
     </div>`;
     finalNote = null;
+    const ed = card.querySelector('[data-edit]');
+    if (ed) ed.addEventListener('click', startEdit);
     card.querySelector('[data-again]').addEventListener('click', () => {
       answers = Array(N).fill(0); orient = Array(6).fill(-1); save();
       begin();

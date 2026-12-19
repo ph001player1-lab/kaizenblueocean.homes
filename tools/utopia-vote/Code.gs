@@ -200,7 +200,7 @@ function cell(s) {
 // Одно устройство — один паспорт: повторная отправка с тем же ключом обновляет строку.
 // Ответы наружу не отдаются: совместимость сайт считает сам по коду, который человек
 // отправляет партнёру. В таблице — только отметки, кто включил сравнение и кто чей гость.
-const PASSPORT_API = 3;
+const PASSPORT_API = 4;   // 4 — умеет правку: поля, которых нет в запросе, остаются как были
 const PASSPORT_SHEET = 'Паспорта';
 const PASSPORT_HEADERS = ['Время', 'Главный датчик', 'Ориентации', 'Ответы (48)', 'Ориентации (номера)', 'Пол', 'Ищет (для отношений)', 'Что ищет', 'Контакт', 'Сообщить о совпадении', 'Ключ', 'Сравнение', 'Код для приглашений', 'По приглашению'];
 const PCOL = { time: 1, top: 2, orient: 3, answers: 4, code: 5, sex: 6, seek: 7, goal: 8, contact: 9, notify: 10, key: 11, share: 12, pub: 13, ref: 14 };
@@ -239,6 +239,9 @@ function passport(data) {
   const share = data.share === true;
   const pub = share && PUB_RE.test(String(data.pub || '')) ? String(data.pub) : '';
   let ref = PUB_RE.test(String(data.ref || '')) ? String(data.ref) : '';
+  // Правка паспорта с сайта: цель и контакт сайт присылает, только если знает их или человек их менял.
+  const keep = data.keep === true;
+  const has = (k) => Object.prototype.hasOwnProperty.call(data, k) && data[k] !== null && data[k] !== undefined;
 
   const cache = CacheService.getScriptCache();
   const recent = Number(cache.get('recent') || 0);
@@ -266,6 +269,11 @@ function passport(data) {
       const was = sheet.getRange(row, PCOL.pub, 1, 2).getValues()[0];
       if (!values[PCOL.pub - 1] && was[0]) { values[PCOL.pub - 1] = was[0]; values[PCOL.share - 1] = true; }
       if (!values[PCOL.ref - 1] && was[1]) values[PCOL.ref - 1] = was[1];
+      if (keep) {
+        const prev = sheet.getRange(row, 1, 1, PCOL.ref).getValues()[0];
+        if (!has('goal')) { values[PCOL.seek - 1] = cell(String(prev[PCOL.seek - 1])); values[PCOL.goal - 1] = cell(String(prev[PCOL.goal - 1])); }
+        if (!has('contact')) { values[PCOL.contact - 1] = cell(String(prev[PCOL.contact - 1])); values[PCOL.notify - 1] = prev[PCOL.notify - 1] === true; }
+      }
       sheet.getRange(row, 1, 1, values.length).setValues([values]);
     } else { sheet.appendRow(values); row = sheet.getLastRow(); }
     ref = values[PCOL.ref - 1];
@@ -277,7 +285,7 @@ function passport(data) {
   }
   cache.remove('pstats');
   const s = passportStats();
-  notifyPassport(row, { top, contact: !!contact, updated, goal: GOAL[goal] || '', share: !!values[PCOL.pub - 1], from: ref ? inviterRow(ref) : 0 }, s.count);
+  notifyPassport(row, { top, contact: !!values[PCOL.contact - 1], updated, edit: keep && updated, goal: String(values[PCOL.goal - 1] || ''), share: !!values[PCOL.pub - 1], from: ref ? inviterRow(ref) : 0 }, s.count);
   return json({ ok: true, updated, count: s.count });
 }
 
@@ -356,7 +364,7 @@ function notifyPassport(row, v, count) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const link = `${ss.getUrl()}#gid=${getPassportSheet().getSheetId()}&range=A${row}`;
   const lines = [
-    `🧭 <b>${v.updated ? 'Паспорт обновлён' : 'Новый когнитивный паспорт'}</b> — всего ${count}`,
+    `🧭 <b>${v.edit ? 'Паспорт изменён (правка)' : v.updated ? 'Паспорт обновлён' : 'Новый когнитивный паспорт'}</b> — всего ${count}`,
     `Главный датчик: ${esc(v.top)}`,
     v.goal ? `Ищет: ${esc(v.goal)}` : '',
     v.contact ? 'Контакт оставлен: просит сообщить о совпадении.' : 'Без контакта.',
