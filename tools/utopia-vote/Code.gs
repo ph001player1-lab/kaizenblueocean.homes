@@ -202,8 +202,76 @@ function cell(s) {
 // отправляет партнёру. В таблице — только отметки, кто включил сравнение и кто чей гость.
 const PASSPORT_API = 5;   // 4 — правка: полей, которых нет в запросе, не трогаем; 5 — «тоже подходит»
 const PASSPORT_SHEET = 'Паспорта';
-const PASSPORT_HEADERS = ['Время', 'Главный датчик', 'Ориентации', 'Ответы (48)', 'Ориентации (номера)', 'Пол', 'Ищет (для отношений)', 'Что ищет', 'Контакт', 'Сообщить о совпадении', 'Ключ', 'Сравнение', 'Код для приглашений', 'По приглашению', 'Тоже подходит (номера)'];
-const PCOL = { time: 1, top: 2, orient: 3, answers: 4, code: 5, sex: 6, seek: 7, goal: 8, contact: 9, notify: 10, key: 11, share: 12, pub: 13, ref: 14, also: 15 };
+const PASSPORT_HEADERS = ['Время', 'Главный датчик', 'Ориентации', 'Ответы (48)', 'Ориентации (номера)', 'Пол', 'Ищет (для отношений)', 'Что ищет', 'Контакт', 'Сообщить о совпадении', 'Ключ', 'Сравнение', 'Код для приглашений', 'По приглашению', 'Тоже подходит (номера)', 'Код паспорта', 'Ссылка для сравнения'];
+const PCOL = { time: 1, top: 2, orient: 3, answers: 4, code: 5, sex: 6, seek: 7, goal: 8, contact: 9, notify: 10, key: 11, share: 12, pub: 13, ref: 14, also: 15, pcode: 16, plink: 17 };
+const PASSPORT_PAGE = 'https://kaizenblueocean.homes/love/';
+
+// Код паспорта — тот же, что считает сайт (src/passport.js, encode): 48 ответов в пятеричной
+// записи, 6 ориентаций и, если есть, 6 «тоже подходит» — Crockford Base32 и контрольный знак.
+// Без «тоже подходит» — 28 знаков, с ним — 32. Для ранних паспортов (30 ответов) кода нет.
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function passportCode(a, o, al) {
+  a = String(a || '').replace(/^'/, '');
+  o = String(o || '').replace(/^'/, '');
+  al = String(al || '').replace(/^'/, '');
+  if (!/^[1-5]{48}$/.test(a) || !/^[0-9]{6}$/.test(o)) return '';
+  const extra = validAlso(al, o) && /[1-9]/.test(al);
+  // Большое число храним цифрами по основанию 32 (младшая — первой): редактор Apps Script
+  // не понимает BigInt, а умножить на 5 или 10 и прибавить цифру можно и так.
+  const n = [];
+  const push = function (base, d) {
+    let carry = d;
+    for (let i = 0; i < n.length; i++) {
+      const v = n[i] * base + carry;
+      n[i] = v % 32;
+      carry = Math.floor(v / 32);
+    }
+    while (carry > 0) { n.push(carry % 32); carry = Math.floor(carry / 32); }
+  };
+  for (let i = 0; i < a.length; i++) push(5, Number(a[i]) - 1);
+  for (let i = 0; i < o.length; i++) push(10, Number(o[i]));
+  if (extra) for (let i = 0; i < al.length; i++) push(10, Number(al[i]));
+  let body = '';
+  for (let i = (extra ? 31 : 27) - 1; i >= 0; i--) body += B32[n[i] || 0];
+  let sum = 0;
+  for (let i = 0; i < body.length; i++) sum += (i + 1) * B32.indexOf(body[i]);
+  return body + B32[sum % 31];
+}
+// «Тоже подходит»: к каждой ориентации — один вариант, отличный от главного, или 0.
+function validAlso(al, o) {
+  return /^[0-9]{6}$/.test(al) && /^[0-9]{6}$/.test(o)
+    && al.split('').every((d, i) => d === '0' || (o[i] !== '0' && d !== o[i] && !!ORIENTATIONS[i][1][d]));
+}
+// Для таблицы — с дефисами, как на сайте: 7-7-7-7 или 8-8-8-8.
+function fmtCode(code) {
+  const part = code.length / 4;
+  return code ? [0, 1, 2, 3].map((i) => code.slice(i * part, (i + 1) * part)).join('-') : '';
+}
+// Ссылка открывает сравнение с этим паспортом на странице «Любовь» (как приглашение этого человека).
+function passportLink(code, pub, sex) {
+  if (!code) return '';
+  return PASSPORT_PAGE + '?p=' + code + (PUB_RE.test(String(pub || '')) ? '&r=' + pub : '') + (sex === 'm' || sex === 'f' ? '&s=' + sex : '') + '#match';
+}
+const SEX_CODE = { 'женщина': 'f', 'мужчина': 'm' };
+
+// Дописывает код и ссылку строкам, где их ещё нет (паспорта, пришедшие до этих колонок).
+// Запускается сам при обновлении заголовков; можно запустить и вручную из редактора.
+function fillPassportCodes(sheet) {
+  sheet = sheet || getPassportSheet();
+  const last = sheet.getLastRow();
+  if (last < 2) return 0;
+  const width = PASSPORT_HEADERS.length;
+  const rows = sheet.getRange(2, 1, last - 1, width).getValues();
+  let filled = 0;
+  const out = rows.map((r) => {
+    const code = passportCode(r[PCOL.answers - 1], r[PCOL.code - 1], r[PCOL.also - 1]);
+    const link = passportLink(code, r[PCOL.pub - 1], SEX_CODE[r[PCOL.sex - 1]]);
+    if (code && (r[PCOL.pcode - 1] !== fmtCode(code) || r[PCOL.plink - 1] !== link)) filled++;
+    return [code ? fmtCode(code) : r[PCOL.pcode - 1], code ? link : r[PCOL.plink - 1]];
+  });
+  if (filled) sheet.getRange(2, PCOL.pcode, out.length, 2).setValues(out);
+  return filled;
+}
 const SENSORS = [['img', 'Образы'], ['snd', 'Звуки'], ['tch', 'Прикосновения'], ['sml', 'Запахи'], ['tst', 'Вкусы'], ['kin', 'Тело'], ['int', 'Ощущения'], ['sem', 'Смыслы']];
 const PUB_RE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 // Варианты — из справочника приложения «Шесть из шести» (axis_options): номер варианта → [код, название].
@@ -228,9 +296,8 @@ function passport(data) {
   const key = String(data.id || '');
   const contact = String(data.contact || '').trim().slice(0, 120);
   const known = /^[0-9]{6}$/.test(o) && o.split('').every((d, i) => d === '0' || ORIENTATIONS[i][1][d]);
-  // «Тоже подходит»: к каждой ориентации — один вариант, отличный от главного, или 0.
   let al = String(data.al || '');
-  if (!/^[0-9]{6}$/.test(al) || !known || !al.split('').every((d, i) => d === '0' || (o[i] !== '0' && d !== o[i] && ORIENTATIONS[i][1][d]))) al = '000000';
+  if (!known || !validAlso(al, o)) al = '000000';
   if (/^[1-5]{30}(?:[1-5]{6})?$/.test(a)) a = a.slice(0, 30);   // ранний паспорт со старой страницы
   else if (!/^[1-5]{48}$/.test(a)) a = '';
   if (!a || !known || !/^[0-9a-f]{24}$/.test(key) || data.consent !== true || /[<>]/.test(contact)) {
@@ -254,7 +321,8 @@ function passport(data) {
   const top = mainSensors(a).map((i) => SENSORS[i][1]).join(', ');
   const orientText = ORIENTATIONS.map(([name, options], i) => name + ': ' + (options[o[i]] ? options[o[i]][1] + ' (' + options[o[i]][0] + ')' : '—')
     + (options[al[i]] ? ', тоже ' + options[al[i]][1] + ' (' + options[al[i]][0] + ')' : '')).join('; ');
-  const values = [new Date(), top, orientText, "'" + a, "'" + o, SEX[sex] || '', SEEK[seek] || '', GOAL[goal] || '', cell(contact), !!contact, key, share, pub, ref, /[1-9]/.test(al) ? "'" + al : ''];
+  const code = passportCode(a, o, al);
+  const values = [new Date(), top, orientText, "'" + a, "'" + o, SEX[sex] || '', SEEK[seek] || '', GOAL[goal] || '', cell(contact), !!contact, key, share, pub, ref, /[1-9]/.test(al) ? "'" + al : '', fmtCode(code), ''];
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -278,8 +346,13 @@ function passport(data) {
         if (!has('goal')) { values[PCOL.seek - 1] = cell(String(prev[PCOL.seek - 1])); values[PCOL.goal - 1] = cell(String(prev[PCOL.goal - 1])); }
         if (!has('contact')) { values[PCOL.contact - 1] = cell(String(prev[PCOL.contact - 1])); values[PCOL.notify - 1] = prev[PCOL.notify - 1] === true; }
       }
+      values[PCOL.plink - 1] = passportLink(code, values[PCOL.pub - 1], sex);
       sheet.getRange(row, 1, 1, values.length).setValues([values]);
-    } else { sheet.appendRow(values); row = sheet.getLastRow(); }
+    } else {
+      values[PCOL.plink - 1] = passportLink(code, values[PCOL.pub - 1], sex);
+      sheet.appendRow(values);
+      row = sheet.getLastRow();
+    }
     ref = values[PCOL.ref - 1];
     sheet.getRange(row, PCOL.notify).insertCheckboxes();
     sheet.getRange(row, PCOL.share).insertCheckboxes();
@@ -312,6 +385,7 @@ function passportShare(data) {
     if (found < 0) return json({ ok: false, error: 'missing' });
     sheet.getRange(found + 2, PCOL.share, 1, 2).setValues([[true, pub]]);
     sheet.getRange(found + 2, PCOL.share).insertCheckboxes();
+    fillPassportCodes(sheet);   // в ссылке теперь есть номер приглашения
   } finally {
     lock.releaseLock();
   }
@@ -391,7 +465,10 @@ function getPassportSheet() {
   } else {
     // Лист из ранней версии: обновляем заголовки (новые колонки — справа).
     const head = sheet.getRange(1, 1, 1, PASSPORT_HEADERS.length);
-    if (head.getValues()[0].join('|') !== PASSPORT_HEADERS.join('|')) head.setValues([PASSPORT_HEADERS]).setFontWeight('bold');
+    if (head.getValues()[0].join('|') !== PASSPORT_HEADERS.join('|')) {
+      head.setValues([PASSPORT_HEADERS]).setFontWeight('bold');
+      fillPassportCodes(sheet);
+    }
   }
   return sheet;
 }
