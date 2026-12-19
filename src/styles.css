@@ -658,6 +658,28 @@ p { margin: 0; }
 .mt__fine { font-size: 13px; color: var(--dim) !important; }
 .mt__clear { padding: 0; border: 0; background: none; color: var(--gold-hi); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .mt .pp__field { margin-top: 0; width: 100%; }
+.mt__block > .pp__msg { margin-top: 0; width: 100%; }
+
+/* Свой паспорт по коду — на старте паспорта, по кнопке «У меня уже есть код». */
+.pp__restore { display: grid; gap: 10px; width: 100%; padding-top: 14px; border-top: 1px solid var(--line); }
+.pp__restore[hidden] { display: none; }
+.pp__restore > .pp__msg { margin-top: 0; }
+/* Короткий вопрос внутри сообщения: пол для цвета диаграмм или «это мой код». */
+.mt__sex { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.mt__sex .btn { padding: 8px 16px; font-size: 14px; }
+
+/* «Сравнить два кода» — свёрнуто, пока не нужно. */
+.mt__two > summary {
+  cursor: pointer; width: max-content; max-width: 100%;
+  font: 600 11px/1.4 var(--text); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-hi);
+}
+.mt__two[open] > summary { margin-bottom: 12px; }
+.mt__two > .cmp { margin-top: 26px; }
+.mt__two-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; width: 100%; }
+@media (max-width: 640px) {
+  .mt__two-form { grid-template-columns: minmax(0, 1fr); }
+  .mt__two-form .btn { justify-self: start; }
+}
 
 .cmp { display: grid; gap: 22px; padding-bottom: 6px; }
 .cmp__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }

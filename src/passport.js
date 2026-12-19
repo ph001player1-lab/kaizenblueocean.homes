@@ -306,7 +306,15 @@ export function compare(me, other, mode = 'pair') {
   return { total, perception, same, asked, sensors, orient, byMode, grids: [p.grid, q.grid], modes: [p.bestMode, q.bestMode], main: [lead(p), lead(q)] };
 }
 
-function notes(c, who) {
+// Подписи в сравнении: «вы» — свой паспорт; иначе имя из ссылки или запасное слово («партнёр», «первый»).
+const YOU = { who: 'вы', Who: 'Вы', you: true };
+function label(name, fallback) {
+  const n = cleanName(name) || fallback;
+  return { who: n, Who: n.charAt(0).toUpperCase() + n.slice(1), you: false };
+}
+
+// A и B — подписи участников (A может быть «вы»).
+function notes(c, A, B) {
   const out = [];
   const common = c.sensors.filter((s) => s.me >= 60 && s.other >= 60).map((s) => s.name);
   out.push(common.length
@@ -314,13 +322,14 @@ function notes(c, who) {
     : '<b>Явного общего датчика нет.</b> Это не плохо: просто договариваться придётся словами и примерами, а не намёками.');
   const gap = [...c.sensors].sort((x, y) => Math.abs(y.me - y.other) - Math.abs(x.me - x.other))[0];
   if (Math.abs(gap.me - gap.other) >= 30) {
-    out.push(`<b>Сильнее всего вы различаетесь в датчике «${gap.name}»:</b> вы — ${gap.me}, ${esc(who)} — ${gap.other}. Что одному очевидно, второй может просто не заметить. Объясняйте словами — это не упрёк, а перевод.`);
+    out.push(`<b>Сильнее всего вы различаетесь в датчике «${gap.name}»:</b> ${esc(A.who)} — ${gap.me}, ${esc(B.who)} — ${gap.other}. Что одному очевидно, второй может просто не заметить. Объясняйте словами — это не упрёк, а перевод.`);
   }
   out.push(c.modes[0] === c.modes[1]
     ? `<b>У обоих сильнее режим «${MODES[c.modes[0]].name}»</b> — ${MODES[c.modes[0]].hint}.`
-    : `<b>Вы сильнее в режиме «${MODES[c.modes[0]].name}», ${esc(who)} — в режиме «${MODES[c.modes[1]].name}».</b> Вместе вы замечаете больше, чем поодиночке.`);
-  const Who = who.charAt(0).toUpperCase() + who.slice(1);
-  out.push(`<b>Как объяснять друг другу.</b> Вам лучше всего заходит: ${c.main[0].format} (главный датчик — ${c.main[0].name}). ${esc(Who)}: ${c.main[1].format} (${c.main[1].name}).`);
+    : `<b>${esc(A.Who)} сильнее в режиме «${MODES[c.modes[0]].name}», ${esc(B.who)} — в режиме «${MODES[c.modes[1]].name}».</b> Вместе вы замечаете больше, чем поодиночке.`);
+  out.push(A.you
+    ? `<b>Как объяснять друг другу.</b> Вам лучше всего заходит: ${c.main[0].format} (главный датчик — ${c.main[0].name}). ${esc(B.Who)}: ${c.main[1].format} (${c.main[1].name}).`
+    : `<b>Как объяснять друг другу.</b> ${esc(A.Who)}: ${c.main[0].format} (главный датчик — ${c.main[0].name}). ${esc(B.Who)}: ${c.main[1].format} (${c.main[1].name}).`);
   return out;
 }
 
@@ -403,6 +412,9 @@ export function init() {
   let selfLink = false;
   let invite = readInvite();
   let mode = invite && invite.kind === 'friends' ? 'friends' : 'pair';
+  let pair2 = null;          // «сравнить два кода» — только в памяти, ничего не сохраняем
+  let mode2 = 'pair';
+  let restoredNote = false;  // паспорт только что открыли по коду из блока совместимости
 
   const save = () => store.set(KEY.draft, { a: answers, o: orient, about });
   const card = document.createElement('div');
@@ -552,12 +564,22 @@ export function init() {
           : '<p>Отвечайте как есть, а не как «правильно». Здесь нет хороших и плохих ответов: любое сочетание — вариант нормы.</p>'}
       <div class="pp__nav" style="margin-top:4px">
         <button type="button" class="btn btn--shine" data-begin>${done || pending ? 'Пройти заново' : started ? 'Продолжить' : 'Заполнить паспорт'}</button>
-        ${done || pending ? '<button type="button" class="btn btn--line" data-result>Мой результат</button>' : ''}
-      </div></div>`;
+        ${done || pending ? '<button type="button" class="btn btn--line" data-result>Мой результат</button>' : '<button type="button" class="btn btn--line" data-have>У меня уже есть код</button>'}
+      </div>
+      ${done || pending ? '' : `<div class="pp__restore" data-restore hidden>
+        <p>Проходили паспорт в другом браузере или на другом устройстве? Вставьте свой код или свою ссылку-приглашение — паспорт откроется здесь, проходить заново не нужно.</p>
+        ${restoreForm()}</div>`}</div>`;
     card.querySelector('[data-begin]').addEventListener('click', () => {
       if (done || pending) { answers = Array(N).fill(0); orient = Array(6).fill(-1); save(); }
       begin();
     });
+    const have = card.querySelector('[data-have]');
+    if (have) have.addEventListener('click', () => {
+      const box = card.querySelector('[data-restore]');
+      box.hidden = !box.hidden;
+      if (!box.hidden) box.querySelector('input').focus();
+    });
+    wireRestore(card, 'passport');
     const r = card.querySelector('[data-result]');
     if (r) r.addEventListener('click', () => {
       const mine = own();
@@ -568,6 +590,69 @@ export function init() {
       step = STEPS + 1;
       render();
     });
+  }
+
+  // ── свой паспорт по коду: прошли в другом браузере — открываем здесь, ничего не отправляя ──
+  function restoreForm() {
+    return `<form class="mt__row" data-restore-form>
+        <input class="mt__link" type="text" name="mycode" autocomplete="off" placeholder="Ваш код или ваша ссылка-приглашение" aria-label="Ваш код или ваша ссылка-приглашение">
+        <button type="submit" class="btn btn--line">Открыть мой паспорт</button></form>
+      <div class="pp__msg" data-restore-msg hidden></div>`;
+  }
+
+  function wireRestore(container, from) {
+    const form = container.querySelector('[data-restore-form]');
+    if (!form) return;
+    const msg = container.querySelector('[data-restore-msg]');
+    const ask = (html, state = 'ok') => { msg.hidden = false; msg.dataset.state = state; msg.innerHTML = html; };
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const found = parseInvite(e.target.elements.mycode.value);
+      if (!found) { ask('Код не распознан. Проверьте, что скопировали его целиком: 28 знаков или ссылку.', 'error'); return; }
+      const next = () => {
+        if (found.sex) { restore(found, found.sex, from); return; }
+        // В самом коде пола нет — спрашиваем, чтобы раскрасить диаграммы.
+        ask(`Код принят. Кто вы? Это нужно только для цвета диаграмм.
+          <span class="mt__sex">${SEX.map(([v, l]) => `<button type="button" class="btn btn--line" data-sex="${v}">${l}</button>`).join('')}</span>`);
+        msg.querySelectorAll('[data-sex]').forEach((b) => b.addEventListener('click', () => restore(found, b.dataset.sex, from)));
+      };
+      // Это код из приглашения: так бывает, если человек открыл на телефоне собственную ссылку.
+      if (invite && found.code === invite.code) {
+        ask(`Это код из приглашения${invite.name ? ` от ${esc(invite.name)}` : ''}. Это ваш собственный паспорт?
+          <span class="mt__sex"><button type="button" class="btn btn--line" data-mine>Да, это мой код</button></span>`);
+        msg.querySelector('[data-mine]').addEventListener('click', () => { invite = null; store.del(KEY.invite); next(); });
+        return;
+      }
+      next();
+    });
+  }
+
+  function restore(found, sex, from) {
+    const d = decode(found.code);
+    if (!d) return;
+    const s = sex === 'm' || sex === 'f' ? sex : '';
+    // Паспорт уже в базе — отмечаем его отправленным, чтобы не создать вторую строку в таблице.
+    store.set(KEY.done, { a: d.a.join(''), o: d.o.join(''), sex: s, at: Date.now(), shared: true, restored: true });
+    store.del(KEY.draft);
+    // Из своей ссылки забираем и номер приглашения, и подпись: новые приглашения пойдут от той же строки.
+    if (found.ref) { store.set(KEY.pub, found.ref); store.set(KEY.kind, found.kind); }
+    if (found.name) { name = found.name; store.set(KEY.name, name); }
+    share = true;
+    store.set(KEY.share, true);
+    answers = d.a;
+    orient = d.o;
+    about.sex = s;
+    step = STEPS + 1;
+    finalNote = { text: 'Паспорт открыт на этом устройстве. Заново в базу он не отправлялся — он там уже есть.', state: 'ok' };
+    if (from === 'passport') {
+      render();
+      renderMatch();
+      return;
+    }
+    render(false);
+    restoredNote = true;
+    renderMatch();
+    (matchRoot.querySelector('[data-cmp]') || matchRoot).scrollIntoView({ block: 'start' });
   }
 
   // Первый шаг, где есть пропуски, — с него и продолжаем.
@@ -770,32 +855,33 @@ export function init() {
     return `Мой когнитивный паспорт готов. Заполни свой — и посмотрим, ${what}. Мой код: ${fmt(code)}`;
   }
 
-  function compareView(mine, other) {
-    const c = compare(mine, other, mode);
-    const who = invite.name || 'партнёр';
-    const toneA = tone(mine.sex, 'a');
-    const toneB = tone(invite.sex, 'b');
+  // x, y — паспорта {a, o, sex}; A, B — подписи; md — «пара» или «друзья»;
+  // group — имя переключателя режима, tag — метка блока (два сравнения на странице не должны путаться).
+  function compareView(x, y, A, B, md, group = 'cmpmode', tag = 'cmp') {
+    const c = compare(x, y, md);
+    const toneA = tone(x.sex, 'a');
+    const toneB = tone(y.sex, 'b');
     const row = (r) => {
       if (r.state === 'same') return `<li class="is-same"><i>✓</i><span>${r.name}: <b>${esc(r.me)}</b> — у обоих</span></li>`;
-      if (r.state === 'diff') return `<li class="is-diff"><i>≠</i><span>${r.name}: вы — <b>${esc(r.me)}</b>, ${esc(who)} — <b>${esc(r.other)}</b></span></li>`;
+      if (r.state === 'diff') return `<li class="is-diff"><i>≠</i><span>${r.name}: ${esc(A.who)} — <b>${esc(r.me)}</b>, ${esc(B.who)} — <b>${esc(r.other)}</b></span></li>`;
       if (r.state === 'off') return `<li class="is-off"><i>·</i><span>${r.name}: для дружбы не учитываем</span></li>`;
       return `<li><i>—</i><span>${r.name}: не сравнить, кто-то не захотел отвечать</span></li>`;
     };
-    return `<div class="cmp" data-cmp>
-      <div class="cmp__top"><p class="pr__h">Вы и ${esc(who)}</p>
+    return `<div class="cmp" data-${tag}>
+      <div class="cmp__top"><p class="pr__h">${esc(A.Who)} и ${esc(B.who)}</p>
         <div class="chips cmp__mode" role="radiogroup" aria-label="Как сравнивать">
-          <label><input type="radio" name="cmpmode" value="pair"${mode === 'pair' ? ' checked' : ''}><span>Как пара</span></label>
-          <label><input type="radio" name="cmpmode" value="friends"${mode === 'friends' ? ' checked' : ''}><span>Как друзья</span></label>
+          <label><input type="radio" name="${group}" value="pair"${md === 'pair' ? ' checked' : ''}><span>Как пара</span></label>
+          <label><input type="radio" name="${group}" value="friends"${md === 'friends' ? ' checked' : ''}><span>Как друзья</span></label>
         </div></div>
-      <div><p class="cmp__score"><b>${c.total}%</b><span>${mode === 'friends' ? 'совпадение как друзей' : 'совместимость'}</span></p>
+      <div><p class="cmp__score"><b>${c.total}%</b><span>${md === 'friends' ? 'совпадение как друзей' : 'совместимость'}</span></p>
         <p class="cmp__parts"><span>Восприятие: <b>${c.perception}%</b></span><span>Ориентации: <b>${c.asked ? `${c.same} из ${c.asked}` : 'не с чем сравнить'}</b></span></p></div>
       <div><p class="pr__h">Датчики: как вспоминаете, воспринимаете и представляете</p>
-        <p class="cmp__legend"><span class="radar--${toneA}">вы</span><span class="radar--${toneB} is-second">${esc(who)}</span></p>
-        ${radars([{ grid: c.grids[0], name: 'Вы', tone: toneA }, { grid: c.grids[1], name: who, tone: toneB }], c.byMode)}
+        <p class="cmp__legend"><span class="radar--${toneA}">${esc(A.who)}</span><span class="radar--${toneB} is-second">${esc(B.who)}</span></p>
+        ${radars([{ grid: c.grids[0], name: A.Who, tone: toneA }, { grid: c.grids[1], name: B.Who, tone: toneB }], c.byMode)}
         <details class="cmp__table"><summary>Цифры по датчикам</summary><table><tr><th>Датчик</th>${TIMELINE.map((k) => `<th>${MODES[k].name}</th>`).join('')}</tr>
-          ${SENSORS.map((x, i) => `<tr><td>${x.name}</td>${TIMELINE.map((k) => `<td>${c.grids[0][i][k]} · ${c.grids[1][i][k]}</td>`).join('')}</tr>`).join('')}</table>
-          <p>Первое число — ваше, второе — ${esc(who)}. От 0 до 100.</p></details></div>
-      <ul class="cmp__notes">${notes(c, who).map((t) => `<li>${t}</li>`).join('')}</ul>
+          ${SENSORS.map((s, i) => `<tr><td>${s.name}</td>${TIMELINE.map((k) => `<td>${c.grids[0][i][k]} · ${c.grids[1][i][k]}</td>`).join('')}</tr>`).join('')}</table>
+          <p>В каждой клетке: ${esc(A.who)} · ${esc(B.who)}. От 0 до 100.</p></details></div>
+      <ul class="cmp__notes">${notes(c, A, B).map((t) => `<li>${t}</li>`).join('')}</ul>
       <div><p class="pr__h">Ориентации</p><ul class="cmp__orient">${c.orient.map(row).join('')}</ul></div>
       <p class="cmp__foot">Совпадение не выбирают. Оно показывает, где вам будет легко, а где придётся договариваться. Это карта, а не приговор.</p>
     </div>`;
@@ -848,13 +934,23 @@ export function init() {
       html += `<div class="mt__block"><p class="pr__h">Шаг 1</p><p>${legacy() ? 'Сначала дополните свой паспорт: добавились три датчика, это 18&nbsp;новых вопросов.' : 'Сначала заполните свой паспорт: 48&nbsp;вопросов и&nbsp;6&nbsp;ориентаций, около 8&nbsp;минут.'}</p>
         <div><button type="button" class="btn btn--shine" data-fill>Заполнить паспорт</button></div></div>`;
     }
-    if (mine && other) html += compareView(mine, other);
+    if (!mine) {
+      html += `<div class="mt__block mt__sep"><p class="pr__h">Уже проходили паспорт?</p>
+        <p>Если вы заполняли его в другом браузере или на другом устройстве, вставьте свой код или свою ссылку-приглашение. Паспорт откроется здесь, проходить заново не нужно.</p>
+        ${restoreForm()}</div>`;
+    }
+    if (mine && restoredNote) {
+      html = `<p class="pp__msg" data-state="ok">Ваш паспорт открыт на этом устройстве — результат выше, в&nbsp;«Когнитивном паспорте». ${other ? 'Сравнение — ниже.' : 'Теперь вставьте код или ссылку друга в&nbsp;поле ниже.'}</p>${html}`;
+      restoredNote = false;
+    }
+    if (mine && other) html += compareView(mine, Object.assign({}, other, { sex: invite.sex }), YOU, label(invite.name, 'партнёр'), mode);
     if (mine) html += shareView(mine);
     html += `<div class="mt__block mt__sep"><p class="pr__h">${mine ? 'Есть код или ссылка от партнёра?' : 'Уже есть код партнёра?'}</p>
       <form class="mt__row" data-code-form><input class="mt__link" type="text" name="code" autocomplete="off" placeholder="Вставьте код или ссылку" aria-label="Код или ссылка партнёра">
         <button type="submit" class="btn btn--line">${mine ? 'Сравнить' : 'Сохранить'}</button></form>
       <p class="pp__msg" data-code-msg hidden></p>
       ${invite ? '<div><button type="button" class="mt__clear" data-clear>Убрать это сравнение</button></div>' : ''}</div>`;
+    html += twoBlock();
     const box = document.createElement('div');
     box.className = 'pp mt';
     box.innerHTML = html;
@@ -862,7 +958,64 @@ export function init() {
     wireMatch(box, mine);
   }
 
+  // «Сравнить два кода»: любые два паспорта, свой не нужен. Ничего не сохраняем и не отправляем.
+  function twoBlock() {
+    const v = (i) => (pair2 ? esc(pair2.raw[i]) : '');
+    return `<details class="mt__two mt__sep" data-two${pair2 ? ' open' : ''}><summary>Сравнить два кода</summary>
+      <div class="mt__block">
+        <p>Вставьте два кода или две ссылки-приглашения — свои, друзей, кого угодно. Свой паспорт для этого не нужен: ничего не сохраняется и никуда не отправляется.</p>
+        <form class="mt__two-form" data-two-form>
+          <input class="mt__link" type="text" name="c1" autocomplete="off" placeholder="Первый код или ссылка" aria-label="Первый код или ссылка" value="${v(0)}">
+          <input class="mt__link" type="text" name="c2" autocomplete="off" placeholder="Второй код или ссылка" aria-label="Второй код или ссылка" value="${v(1)}">
+          <button type="submit" class="btn btn--line">Сравнить</button></form>
+        <p class="pp__msg" data-two-msg hidden></p>
+      </div>
+      ${pair2 ? compareView(pair2.x, pair2.y, pair2.A, pair2.B, mode2, 'cmpmode2', 'cmp2') : ''}
+    </details>`;
+  }
+
+  function wireTwo(box, mine) {
+    box.querySelectorAll('[name="cmpmode2"]').forEach((input) => input.addEventListener('change', () => {
+      mode2 = input.value === 'friends' ? 'friends' : 'pair';
+      renderMatch();
+    }));
+    box.querySelector('[data-two-form]').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const msg = box.querySelector('[data-two-msg]');
+      const raw = [e.target.elements.c1.value.trim(), e.target.elements.c2.value.trim()];
+      const found = raw.map(parseInvite);
+      msg.hidden = false;
+      msg.dataset.state = 'error';
+      if (!found[0] || !found[1]) {
+        msg.textContent = !found[0] && !found[1] ? 'Оба кода не распознаны.' : `${found[0] ? 'Второй' : 'Первый'} код не распознан.`;
+        msg.textContent += !found[0] && !found[1]
+          ? ' Проверьте, что скопировали их целиком: 28 знаков или ссылку.'
+          : ' Проверьте, что скопировали его целиком: 28 знаков или ссылку.';
+        return;
+      }
+      if (found[0].code === found[1].code) { msg.textContent = 'Это один и тот же код. Вставьте два разных.'; return; }
+      const myCode = mine ? encode(mine.a, mine.o) : '';
+      let people = found.map((f) => {
+        const d = decode(f.code);
+        const me = f.code === myCode;
+        return { x: { a: d.a, o: d.o, sex: f.sex || (me ? mine.sex : '') }, me, name: f.name };
+      });
+      if (people[1].me) people = [people[1], people[0]];   // «вы» — всегда первым
+      const someoneIsMe = people[0].me;
+      const A = someoneIsMe ? YOU : label(people[0].name, 'первый');
+      let B = label(people[1].name, someoneIsMe ? 'партнёр' : 'второй');
+      if (!someoneIsMe && A.who === B.who) B = label(`${B.who} 2`, 'второй');
+      if (found.some((f) => f.kind === 'friends')) mode2 = 'friends';
+      pair2 = { x: people[0].x, y: people[1].x, A, B, raw };
+      renderMatch();
+      const cmp = matchRoot.querySelector('[data-cmp2]');
+      if (cmp) cmp.scrollIntoView({ block: 'start' });
+    });
+  }
+
   function wireMatch(box, mine) {
+    wireTwo(box, mine);
+    wireRestore(box, 'match');
     box.querySelectorAll('[data-fill]').forEach((b) => b.addEventListener('click', () => {
       if (!share) { share = true; store.set(KEY.share, true); }
       const old = legacy();
