@@ -12,6 +12,8 @@
 //
 // Имя спрашиваем только для карточки: оно живёт в ссылке (?t=коды&n=имя) и в картинке,
 // а на устройстве — в localStorage. На сервер ничего не уходит.
+//
+// Ниже на странице — «Своя цивилизация» (civ.js): рычажки законов и сравнение двух миров.
 
 import * as THREE from './vendor/three.module.min.js';
 import { Planet, webglAvailable } from './planet.js';
@@ -135,6 +137,7 @@ export async function init() {
   else if (passport) st.me = passport;
   else if (!st.friend) st.me = { pick: pickOf(largest), also: [], skipped: [], source: 'example' };
   const res = { me: null, friend: null };
+  let civ = null;   // «Своя цивилизация», когда загрузится
   const recompute = () => {
     res.me = st.me ? person(st.me.pick) : null;
     res.friend = st.friend ? person(st.friend.pick) : null;
@@ -575,6 +578,7 @@ export async function init() {
   // ── всё пересчитать и показать ──
   function update() {
     recompute();
+    if (civ) civ.refresh();
     st.moved = false;
     placeMarks();
     renderCard();
@@ -715,6 +719,17 @@ export async function init() {
   renderCard();
   scheduleCard();
   initGlobe();
+
+  // ── своя цивилизация: рычажки и сравнение двух миров (civ.js) ──
+  const civRoot = $('[data-civ]');
+  if (civRoot) {
+    import('./civ.js').then((mod) => {
+      civ = mod.init({
+        root: civRoot, params: head.params, mass: ctx.mass, OPT, LAW, PART,
+        me: () => (res.me ? { p: res.me.p, pick: res.me.pick } : null),
+      });
+    }).catch((e) => console.error('«Своя цивилизация» не загрузилась', e));
+  }
 }
 
 // world.bin: 'PLRB', длина заголовка, заголовок JSON, массивы.

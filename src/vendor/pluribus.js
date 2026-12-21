@@ -186,10 +186,12 @@ function summarize(ctx, parts, matchDist) {
 // Рамка мира «Сегодня»: нормы стран, их строгость и состав — доли вариантов среди
 // жителей (comp, по 37 чисел на страну). Состав можно передать готовым: так страница
 // «Житель будущего» считает одного человека, не пересчитывая весь мир.
-export function todayFrame(ctx, states, { society = -1, comp = null } = {}) {
+export function todayFrame(ctx, states, { society = -1, law = null, comp = null } = {}) {
   const { P, mass, strict } = ctx, S = states.norms.length;
   const q = new Int8Array(S * 6);
-  states.norms.forEach((c, s) => { for (let a = 0; a < 6; a++) q[s * 6 + a] = DIGITS[c * 6 + a]; if (society >= 0) q[s * 6 + SOCIETY] = society; });
+  const L = law ? law.slice() : [-1, -1, -1, -1, -1, -1];
+  if (society >= 0) L[SOCIETY] = society;
+  states.norms.forEach((c, s) => { for (let a = 0; a < 6; a++) q[s * 6 + a] = L[a] >= 0 ? L[a] : DIGITS[c * 6 + a]; });
   const sigma = new Float64Array(S); for (let s = 0; s < S; s++) sigma[s] = strict[q[s * 6 + SOCIETY]];
   const powA = Array.from({ length: 7 }, (_, k) => (1 + P.affinity) ** k);
   const fr = { S, q, sigma, pop: states.pop, powA, ws: new Float64Array(S), mt: new Uint8Array(S), sc: new Float64Array(S) };
@@ -241,8 +243,8 @@ function live(ctx, fr, p, kappa, mig, m0, out, o, md) {
   return k;
 }
 
-export function runToday(ctx, states, { kappa, society = -1, migration, kOnly = false } = {}) {
-  const { P, mass } = ctx, fr = todayFrame(ctx, states, { society });
+export function runToday(ctx, states, { kappa, society = -1, law = null, migration, kOnly = false } = {}) {
+  const { P, mass } = ctx, fr = todayFrame(ctx, states, { society, law });
   const mig = migration ?? P.migration;
   const parts = kOnly ? null : new Float64Array(TOTAL * NP), matchDist = new Float64Array(7);
   let movers = 0, sum = 0;
@@ -270,10 +272,18 @@ export function personToday(ctx, fr, p, { kappa, migration } = {}) {
 
 // Архипелаг: каждая конфигурация может стать городом со своими нормами,
 // выйти можно всегда, город живёт, если в нём не меньше minCity человек.
-export function runCities(ctx, { kappa, minCity, fmult = 1, radius = 2, topK = 64, delta = 0.001, maxIter = 40, onIter } = {}) {
+// law — законы для всей планеты: law[ось] = вариант или −1 (каждый город решает сам).
+// Тогда городами могут быть только конфигурации, где эти оси совпадают с законом,
+// а «свой» город человека — его конфигурация с законом вместо его ответов (home).
+// Пока этот город жив, человек в нём и остаётся.
+export function runCities(ctx, { kappa, minCity, fmult = 1, radius = 2, topK = 64, delta = 0.001, maxIter = 40, onIter, law = null } = {}) {
   const { mass, P } = ctx;
-  const city = new Int32Array(TOTAL); for (let p = 0; p < TOTAL; p++) city[p] = p;
-  const alive = new Uint8Array(TOTAL).fill(1);
+  const fixed = law ? law.map((v) => v >= 0) : [false, false, false, false, false, false];
+  const home = new Int32Array(TOTAL);
+  for (let p = 0; p < TOTAL; p++) home[p] = law ? lawHome(p, law) : p;
+  const city = Int32Array.from(home);
+  const alive = new Uint8Array(TOTAL);
+  for (let c = 0; c < TOTAL; c++) alive[c] = home[c] === c ? 1 : 0;
   const sigma = citySigma(ctx);
   const hist = new Float64Array(TOTAL * NOPT), cmass = new Float64Array(TOTAL), eff = new Float32Array(TOTAL * NOPT);
   const recount = () => compose(mass, city, hist, cmass);
@@ -285,8 +295,8 @@ export function runCities(ctx, { kappa, minCity, fmult = 1, radius = 2, topK = 6
     big.sort((a, b) => cmass[b] - cmass[a]);
     const top = big.slice(0, topK);
     for (let p = 0; p < TOTAL; p++) {
-      const cur = city[p];
-      if (cur === p && alive[p]) continue;   // свой город жив — человек остаётся дома
+      const cur = city[p], hp = home[p];
+      if (cur === hp && alive[hp]) continue;   // свой город жив — человек остаётся дома
       const curS = alive[cur] ? score(ctx, p, cur * 6, DIGITS, sigma[cur], eff, cur * NOPT, kappa, fmult) : -Infinity;
       let bestC = -1, bestS = -Infinity;
       const consider = (c) => {
@@ -294,15 +304,17 @@ export function runCities(ctx, { kappa, minCity, fmult = 1, radius = 2, topK = 6
         const s = score(ctx, p, c * 6, DIGITS, sigma[c], eff, c * NOPT, kappa, fmult);
         if (s > bestS) { bestS = s; bestC = c; }
       };
-      consider(p);
-      const pd = p * 6;
+      consider(hp);
+      const pd = hp * 6;
       for (let a = 0; a < 6; a++) {
-        const base = p - DIGITS[pd + a] * STRIDE[a];
+        if (fixed[a]) continue;
+        const base = hp - DIGITS[pd + a] * STRIDE[a];
         for (let o = 0; o < RADIX[a]; o++) if (o !== DIGITS[pd + a]) consider(base + o * STRIDE[a]);
       }
       if (radius >= 2) {
         for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) {
-          const base = p - DIGITS[pd + a] * STRIDE[a] - DIGITS[pd + b] * STRIDE[b];
+          if (fixed[a] || fixed[b]) continue;
+          const base = hp - DIGITS[pd + a] * STRIDE[a] - DIGITS[pd + b] * STRIDE[b];
           for (let oa = 0; oa < RADIX[a]; oa++) if (oa !== DIGITS[pd + a])
             for (let ob = 0; ob < RADIX[b]; ob++) if (ob !== DIGITS[pd + b]) consider(base + oa * STRIDE[a] + ob * STRIDE[b]);
         }
@@ -370,6 +382,13 @@ export function personCity(ctx, fr, p, { city = fr.cityOf[p], kappa, fmult = 1 }
   return { parts: Array.from(parts), city, match: matches(p, city * 6, DIGITS), people: fr.cmass[city] };
 }
 
+// Конфигурация p, где на осях с законом стоят варианты закона.
+export function lawHome(p, law) {
+  let c = 0;
+  for (let a = 0; a < 6; a++) c += (law[a] >= 0 ? law[a] : DIGITS[p * 6 + a]) * STRIDE[a];
+  return c;
+}
+
 // Сводка по общественному устройству города, где человек оказался.
 function societyStats(ctx, r, societyOf, cmass) {
   const n = RADIX[SOCIETY], pop = new Float64Array(n), f = new Float64Array(n), places = new Array(n).fill(0);
@@ -412,4 +431,43 @@ export function runAll(params = {}, onProgress = () => {}, emit = () => {}) {
   });
   onProgress(1, '');
   return out;
+}
+
+// ── Своя цивилизация ─────────────────────────────────
+// Рычажки страницы «Житель будущего». civ:
+//   laws    — шесть чисел: вариант-закон для всей планеты или −1 (свободно);
+//   exit    — 'open' (города, выйти можно всегда), 'today' (200 государств, уехать может μ), 'closed' (уехать нельзя);
+//   economy — 'work' (работа ради денег, как сегодня), 'basic' (базовый доход), 'robots' (работают роботы);
+//   strict  — множитель строгости законов (0,5 — мягкие правила, 1 — как в модели, 1,5 — жёсткие);
+//   world   — 'earth' или 'mars'.
+// Без изобилия (не 'robots') городу нужна своя экономика: минимум minArchipelago, иначе minUtopia.
+export const ECONOMY = { work: 'needToday', basic: 'needBasic', robots: 'needUtopia' };
+export function civilization(civ, { people = [], params = {}, full = false } = {}) {
+  const base = { ...DEFAULTS, ...params };
+  const k = civ.strict ?? 1;
+  const ctx = prepare({ ...params, strict: base.strict.map((x) => Math.min(1, x * k)), population: civ.world === 'mars' ? MARS : base.population });
+  const P = ctx.P, kappa = P[ECONOMY[civ.economy] || 'needUtopia'];
+  const law = civ.laws && civ.laws.some((v) => v >= 0) ? civ.laws.slice(0, 6) : null;
+  const r = civ.exit === 'open'
+    ? runCities(ctx, { kappa, minCity: civ.economy === 'robots' ? P.minUtopia : P.minArchipelago, law })
+    : runToday(ctx, makeStates(ctx), { kappa, law, migration: civ.exit === 'closed' ? 0 : P.migration });
+  // Доля 111 у тех, кто выбрал каждый вариант, и у согласных и несогласных с законом.
+  const byOption = new Float64Array(NOPT), popOption = new Float64Array(NOPT);
+  let agree = 0, agreeF = 0, disF = 0;
+  for (let p = 0; p < TOTAL; p++) {
+    const m = ctx.mass[p], f = r.perF[p];
+    for (let a = 0; a < 6; a++) { byOption[OFF[a] + DIGITS[p * 6 + a]] += m * f; popOption[OFF[a] + DIGITS[p * 6 + a]] += m; }
+    if (law) { if (lawHome(p, law) === p) { agree += m; agreeF += m * f; } else disF += m * f; }
+  }
+  for (let i = 0; i < NOPT; i++) { byOption[i] = popOption[i] ? byOption[i] / popOption[i] : 0; popOption[i] /= P.population; }
+  const dis = P.population - agree;
+  return {
+    k111: r.k111, world: r.world, places: r.places, all6: r.matchDist[6], deciles: r.deciles,
+    byOption: Array.from(byOption), popOption: Array.from(popOption),
+    law: law ? { agree: agree / P.population, k111Agree: agree ? agreeF / agree : 0, k111Disagree: dis > 0 ? disF / dis : 0 } : null,
+    people: people.map((p) => ({ p, k111: r.perF[p], city: r.cityOf ? r.cityOf[p] : -1, parts: Array.from(r.perParts.subarray(p * NP, p * NP + NP)) })),
+    population: P.population,
+    // full — доля 111 и город каждого из 45 360 (для страницы: «вам» без пересчёта мира).
+    ...(full ? { perF: Float32Array.from(r.perF), cityOf: r.cityOf ? Uint16Array.from(r.cityOf) : null } : {}),
+  };
 }

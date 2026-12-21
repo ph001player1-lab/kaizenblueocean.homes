@@ -398,9 +398,35 @@
 
       <p class="plur__caveat">Это модель, а&nbsp;не&nbsp;прогноз. Доли людей по&nbsp;ориентациям пока&nbsp;— допущения автора: чем больше людей заполнит паспорт, тем точнее станет карта. Где на&nbsp;планете стоит город&nbsp;— условно: широта по&nbsp;климату, а&nbsp;по&nbsp;долготе рядом стоят похожие города. Основа&nbsp;— глава&nbsp;48 книги <a href="https://raw.githubusercontent.com/ph001player1-lab/kaizenblueocean.homes/claude/zealous-dirac-yrij3p/materials/potok-lyubvi.pdf" target="_blank" rel="noopener">«Поток любви»</a> и&nbsp;повесть «Время по&nbsp;любви».</p>
 
+      <a class="plur__go" href="#civ">Поменяйте правила сами: соберите свой мир ↓</a>
+    </div>
+  </section>
+
+  <section class="civ" id="civ" aria-labelledby="civ-title" data-civ>
+    <div class="civ__in">
+      <div class="civ__head">
+        <p class="eyebrow">Своя цивилизация</p>
+        <h2 id="civ-title">Соберите свой мир и&nbsp;сравните с&nbsp;другим</h2>
+        <p class="civ__lead">Поставьте один закон для всех&nbsp;— одну веру, один уклад семьи, один порядок,&nbsp;— закройте выход или верните работу ради денег. Модель заново расселит людей по&nbsp;городам и&nbsp;покажет, сколько стоит каждый мир и&nbsp;кто за&nbsp;него платит.</p>
+      </div>
+      <div class="civ__grid">
+        <div class="civ__panel">
+          <div class="civ__tabs" role="group" aria-label="Какой мир настраивать">
+            <button type="button" data-world="a" aria-pressed="true"><b><i class="sw sw--a"></i>Мир А</b><small></small></button>
+            <button type="button" data-world="b" aria-pressed="false"><b><i class="sw sw--b"></i>Мир Б</b><small></small></button>
+          </div>
+          <div class="civ__levers" role="group" data-civ-levers></div>
+          <div class="civ__mini" data-civ-mini aria-label="Итоги коротко"></div>
+        </div>
+        <div class="civ__out" id="civ-out" data-civ-out aria-live="polite">
+          <p class="civ__verdict is-wait">Считаем…</p>
+        </div>
+      </div>
+      <div class="who" data-civ-who aria-labelledby="who-title"></div>
+      <p class="plur__caveat">Модель сравнивает законы, а&nbsp;не&nbsp;веры и&nbsp;не&nbsp;уклады. В&nbsp;мире свободных городов христианство, ислам или патриархальная семья тоже есть: это города, куда едут те, кто их выбрал. Дорого обходится не&nbsp;вера, а&nbsp;закон, обязательный для тех, кто её не&nbsp;выбирал. Как и&nbsp;вся модель, это расчёт на&nbsp;допущениях, а&nbsp;не&nbsp;прогноз.</p>
+
       <h3>Что дальше</h3>
       <ol class="next">
-        <li><b>Своя цивилизация.</b> Рычажки: один закон для всех, строгость, выход, базовый доход, Земля или Марс&nbsp;— и&nbsp;сравнение двух миров.</li>
         <li><b>Соседи.</b> Сколько людей с&nbsp;паспортом живёт в&nbsp;вашем городе и&nbsp;рядом. Знакомство&nbsp;— только если хотят оба.</li>
         <li><b>Дорога отсюда.</b> Что можно сделать уже сейчас: базовый доход, свободный выход, правила вместо законов.</li>
       </ol>
