@@ -18,7 +18,7 @@
 // партнёру или другу. Скрипт ответы наружу не отдаёт — только отмечает в таблице,
 // кто включил сравнение и кто пришёл по чьему приглашению.
 
-const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw3prdqhFkwQ0mgXP2lLKBcCVZZi8ldUKVry2OENw6DZ6exK_TPCIzxFZ-R8O1HrZfl/exec';
+export const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw3prdqhFkwQ0mgXP2lLKBcCVZZi8ldUKVry2OENw6DZ6exK_TPCIzxFZ-R8O1HrZfl/exec';
 const SHOW_STATS_FROM = 20;
 const API = 3;   // версия скрипта, которая принимает паспорт из 48 ответов
 const API_EDIT = 4;

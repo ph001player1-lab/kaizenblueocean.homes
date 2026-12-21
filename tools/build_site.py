@@ -342,6 +342,8 @@ value instead of fighting over the same customers, today mainly through AI autom
   agree · allowed), today versus 2126. A shareable card and link; nothing is sent to the server. "Your own
   civilization": levers for two worlds side by side (one law for everyone on any axis, exit open/as today/closed,
   work/basic income/robots, strictness, Earth or Mars), recomputed in the browser, with who pays for each law.
+  "Neighbours": how many passport holders share all six orientations with you (same city), five or four; counts
+  only, never below three; introductions only through the author and only if both people want it.
 - [Money]({SITE}/money/): the author's forecast that AI will replace line employees within 5–10 years and money will
   be made by entrepreneurs; a link to Market Game, AI automation for business, at https://marketgame.biz/
 
@@ -372,7 +374,7 @@ def main():
         path.write_text(render(source, page), encoding='utf-8')
     (OUT / '404.html').write_text(render(source, '404'), encoding='utf-8')
 
-    for name in ('styles.css', 'app.js', 'planet.js', 'passport.js', 'future.js', 'civ.js', 'civ-worker.js'):
+    for name in ('styles.css', 'app.js', 'planet.js', 'passport.js', 'future.js', 'civ.js', 'civ-worker.js', 'neighbours.js'):
         shutil.copy2(SRC / name, OUT / name)
     shutil.copytree(SRC / 'vendor', OUT / 'vendor')
     shutil.copytree(SRC / 'assets', OUT / 'assets')

@@ -13,7 +13,8 @@
 // Имя спрашиваем только для карточки: оно живёт в ссылке (?t=коды&n=имя) и в картинке,
 // а на устройстве — в localStorage. На сервер ничего не уходит.
 //
-// Ниже на странице — «Своя цивилизация» (civ.js): рычажки законов и сравнение двух миров.
+// Ниже на странице — «Соседи» (neighbours.js): сколько людей с паспортом живёт в вашем городе
+// и рядом, и «Своя цивилизация» (civ.js): рычажки законов и сравнение двух миров.
 
 import * as THREE from './vendor/three.module.min.js';
 import { Planet, webglAvailable } from './planet.js';
@@ -138,6 +139,7 @@ export async function init() {
   else if (!st.friend) st.me = { pick: pickOf(largest), also: [], skipped: [], source: 'example' };
   const res = { me: null, friend: null };
   let civ = null;   // «Своя цивилизация», когда загрузится
+  let nbr = null;   // «Соседи», когда загрузятся
   const recompute = () => {
     res.me = st.me ? person(st.me.pick) : null;
     res.friend = st.friend ? person(st.friend.pick) : null;
@@ -579,6 +581,7 @@ export async function init() {
   function update() {
     recompute();
     if (civ) civ.refresh();
+    if (nbr) nbr.refresh();
     st.moved = false;
     placeMarks();
     renderCard();
@@ -719,6 +722,14 @@ export async function init() {
   renderCard();
   scheduleCard();
   initGlobe();
+
+  // ── соседи: сколько людей с паспортом живёт в вашем городе и рядом (neighbours.js) ──
+  const nbrRoot = $('[data-nbr]');
+  if (nbrRoot) {
+    import('./neighbours.js').then((mod) => {
+      nbr = mod.init({ root: nbrRoot, OPT, me: () => st.me });
+    }).catch((e) => console.error('«Соседи» не загрузились', e));
+  }
 
   // ── своя цивилизация: рычажки и сравнение двух миров (civ.js) ──
   const civRoot = $('[data-civ]');

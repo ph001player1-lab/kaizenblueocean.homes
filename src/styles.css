@@ -1006,7 +1006,7 @@ p { margin: 0; }
 .share__card { width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8); }
 @media (max-width: 860px) { .share__in { grid-template-columns: minmax(0, 1fr); } }
 
-.plur { padding: clamp(56px, 8vw, 104px) var(--gutter); background: var(--ink-2); border-top: 1px solid var(--line); }
+.plur { padding: clamp(56px, 8vw, 104px) var(--gutter); background: var(--ink); border-top: 1px solid var(--line); }
 .plur__in { max-width: 68rem; margin: 0 auto; display: grid; gap: 20px; }
 .plur h3 { margin-top: 18px; font-size: clamp(1.4rem, 2.4vw, 1.8rem); }
 .plur__lead, .plur__half { color: var(--muted); max-width: 62ch; }
@@ -1047,7 +1047,7 @@ p { margin: 0; }
 /* ── Своя цивилизация (civ.js): рычажки двух миров и «кто платит» ── */
 .plur__go { justify-self: start; margin-top: 8px; padding-bottom: 2px; color: var(--gold-hi); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line-hi); }
 .plur__go:hover { border-bottom-color: var(--gold-hi); }
-.civ { padding: clamp(56px, 8vw, 104px) var(--gutter); background: var(--ink); border-top: 1px solid var(--line); }
+.civ { padding: clamp(56px, 8vw, 104px) var(--gutter); background: var(--ink-2); border-top: 1px solid var(--line); }
 .civ__in { max-width: 74rem; margin: 0 auto; display: grid; gap: 22px; }
 .civ__head { display: grid; gap: 12px; }
 .civ h2 { font-size: clamp(1.9rem, 3.6vw, 2.9rem); }
@@ -1113,7 +1113,7 @@ p { margin: 0; }
 .civ__legend li { display: flex; align-items: center; gap: 6px; }
 .civ__legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
 
-.who { display: grid; gap: 12px; padding: clamp(16px, 2.4vw, 24px); border-radius: 18px; background: var(--ink-2); border: 1px solid var(--line); }
+.who { display: grid; gap: 12px; padding: clamp(16px, 2.4vw, 24px); border-radius: 18px; background: var(--ink-3); border: 1px solid var(--line); }
 .who__head { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
 .who__head h3 { margin-right: auto; }
 .who__axis { min-width: 13rem; }
@@ -1132,7 +1132,7 @@ p { margin: 0; }
 .who__plot { position: relative; height: 24px; }
 .who__plot > i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 241, 210, 0.08); }
 .who__seg { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: rgba(255, 241, 210, 0.35); }
-.dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--ink-2); }
+.dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--ink-3); }
 .who__d { text-align: right; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .who__d.is-big { font-weight: 600; color: var(--paper); }
 .who__axisrow { padding: 0 6px; }
@@ -1175,3 +1175,29 @@ p { margin: 0; }
   .who__axisrow > span:first-child { display: none; }
   .who__tip { right: 0.5rem; }
 }
+
+/* ── Соседи (neighbours.js): сколько людей с паспортом живёт в вашем городе и рядом ── */
+.nbr { padding: clamp(48px, 7vw, 88px) var(--gutter); background: var(--ink-2); border-top: 1px solid var(--line); }
+.nbr__in { max-width: 68rem; margin: 0 auto; display: grid; gap: 20px; }
+.nbr__head { display: grid; gap: 12px; }
+.nbr h2 { font-size: clamp(1.9rem, 3.6vw, 2.9rem); }
+.nbr__lead, .nbr__lead2 { max-width: 64ch; color: var(--muted); }
+.nbr__lead2 a, .nbr__intro a { color: var(--gold-hi); }
+.nbr__body { display: grid; gap: 14px; min-height: 3em; }
+.nbr__wait { color: var(--dim); }
+.nbr__figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; transition: opacity 0.3s; }
+.nbr__figs.is-busy { opacity: 0.5; }
+.nbr__figs > div { display: grid; gap: 2px; align-content: start; padding: 14px 16px; border-radius: 14px; background: var(--ink-3); border: 1px solid var(--line); }
+.nbr__figs > div:first-child { border-color: var(--love); box-shadow: 0 0 0 1px var(--love) inset; }
+.nbr__figs p { font-size: 14px; color: var(--muted); }
+.nbr__figs b { font: 400 clamp(2.2rem, 4vw, 2.8rem)/1.05 var(--serif); color: var(--paper); font-variant-numeric: tabular-nums; }
+.nbr__figs b.nbr__few { font-size: clamp(1.4rem, 2.6vw, 1.8rem); line-height: 1.6; color: var(--muted); }
+.nbr__figs small { font-size: 14px; color: var(--muted); }
+.nbr__figs span { font-size: 13px; color: var(--dim); }
+.nbr__total, .nbr__note { font-size: 13px; color: var(--dim); max-width: 70ch; }
+.nbr__ready { color: var(--paper); }
+.nbr__ask { display: grid; gap: 10px; justify-items: start; }
+.nbr__intro { max-width: 64ch; padding: 14px 16px; border-left: 2px solid var(--gold); background: rgba(255, 241, 210, 0.04); color: var(--muted); }
+.nbr__intro.is-ok { border-left-color: var(--love); color: var(--paper); }
+.nbr__intro.is-ok::before { content: '✓ '; color: var(--love); }
+@media (max-width: 640px) { .nbr__figs { grid-template-columns: minmax(0, 1fr); } }

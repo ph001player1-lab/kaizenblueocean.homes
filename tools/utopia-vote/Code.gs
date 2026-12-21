@@ -9,6 +9,8 @@
  *           {type:'passport-share'}: человек включил сравнение уже после отправки;
  *           без type — голос за Утопию (раздел снят с сайта, приём оставлен).
  *   GET   — ?passports=1: версия приёма, число паспортов, а с 20 — общая статистика;
+ *           ?near=шесть номеров ориентаций: сколько паспортов совпадает с ними по 6, 5 и 4
+ *           ориентациям (соседи на странице «Житель будущего»), только числа от трёх;
  *           ?stats=1: число голосов, страны и разрешённые имена.
  *           Контакты наружу не отдаются никогда.
  *
@@ -79,6 +81,7 @@ function doPost(e) {
 // ── таблица → сайт: счётчик и список ────────────────
 function doGet(e) {
   if (e && e.parameter && e.parameter.passports === '1') return json(Object.assign({ ok: true }, passportStats()));
+  if (e && e.parameter && e.parameter.near) return json(Object.assign({ ok: true }, nearStats(e.parameter.near, e.parameter.self === '1', e.parameter.si === '1')));
   if (e && e.parameter && e.parameter.lessons === '1') return json(publicLessons());
   if (!e || !e.parameter || !e.parameter.stats) return json({ ok: true });
   return json(Object.assign({ ok: true }, stats()));
@@ -113,7 +116,7 @@ function onEdit(e) {
   if (!e || !e.range) return;
   const name = e.range.getSheet().getName();
   if (name === SHEET_NAME) CacheService.getScriptCache().remove('stats');
-  if (name === PASSPORT_SHEET) CacheService.getScriptCache().remove('pstats');
+  if (name === PASSPORT_SHEET) CacheService.getScriptCache().removeAll(['pstats', 'porients']);
 }
 
 // ── Telegram ─────────────────────────────────────────
@@ -200,7 +203,7 @@ function cell(s) {
 // Одно устройство — один паспорт: повторная отправка с тем же ключом обновляет строку.
 // Ответы наружу не отдаются: совместимость сайт считает сам по коду, который человек
 // отправляет партнёру. В таблице — только отметки, кто включил сравнение и кто чей гость.
-const PASSPORT_API = 5;   // 4 — правка: полей, которых нет в запросе, не трогаем; 5 — «тоже подходит»
+const PASSPORT_API = 6;   // 4 — правка: полей, которых нет в запросе, не трогаем; 5 — «тоже подходит»; 6 — соседи
 const PASSPORT_SHEET = 'Паспорта';
 const PASSPORT_HEADERS = ['Время', 'Главный датчик', 'Ориентации', 'Ответы (48)', 'Ориентации (номера)', 'Пол', 'Ищет (для отношений)', 'Что ищет', 'Контакт', 'Сообщить о совпадении', 'Ключ', 'Сравнение', 'Код для приглашений', 'По приглашению', 'Тоже подходит (номера)', 'Код паспорта', 'Ссылка для сравнения'];
 const PCOL = { time: 1, top: 2, orient: 3, answers: 4, code: 5, sex: 6, seek: 7, goal: 8, contact: 9, notify: 10, key: 11, share: 12, pub: 13, ref: 14, also: 15, pcode: 16, plink: 17 };
@@ -360,9 +363,9 @@ function passport(data) {
   } finally {
     lock.releaseLock();
   }
-  cache.remove('pstats');
+  cache.removeAll(['pstats', 'porients']);
   const s = passportStats();
-  notifyPassport(row, { top, contact: !!values[PCOL.contact - 1], updated, edit: keep && updated, goal: String(values[PCOL.goal - 1] || ''), share: !!values[PCOL.pub - 1], from: ref ? inviterRow(ref) : 0 }, s.count);
+  notifyPassport(row, { top, contact: !!values[PCOL.contact - 1], updated, edit: keep && updated, goal: String(values[PCOL.goal - 1] || ''), share: !!values[PCOL.pub - 1], from: ref ? inviterRow(ref) : 0, neighbours: introNeighbours(row) }, s.count);
   return json({ ok: true, updated, count: s.count });
 }
 
@@ -448,6 +451,9 @@ function notifyPassport(row, v, count) {
     v.contact ? 'Контакт оставлен: просит сообщить о совпадении.' : 'Без контакта.',
     v.from ? `По приглашению — из строки ${v.from}.` : '',
     v.share ? 'Сравнение с партнёром включено.' : '',
+    v.neighbours && v.neighbours.length
+      ? `Соседи по городу 2126 с контактом: ${v.neighbours.map((n) => `строка ${n.row} (${n.m} из 6 · ${esc(n.why)})`).join(', ')}. Сначала спросите каждого — знакомьте, только если хотят оба.`
+      : '',
     `<a href="${link}">Открыть строку в таблице</a>`,
   ].filter(Boolean);
   send(token, chat, lines.join('\n'));
@@ -471,6 +477,140 @@ function getPassportSheet() {
     }
   }
   return sheet;
+}
+
+// ── Соседи (страница «Житель будущего») ─────────────
+// Сайт присылает шесть номеров ориентаций — без имени, контакта и паспорта — и получает только
+// числа: сколько паспортов совпадает с ними по всем шести ориентациям (тот же город в 2126),
+// по пяти (соседние города) и по четырём, и сколько из совпавших оставили контакт. Число меньше
+// NEAR_MIN не отдаётся (null), чтобы по нему нельзя было вычислить человека. Запрос нигде
+// не записывается. self=1 — это ориентации самого спрашивающего, уже отправленные в паспорте:
+// его самого не считаем (si=1 — и среди оставивших контакт).
+//
+// Знакомит автор, и только если хотят оба: в сообщении о новом паспорте с контактом — строки
+// соседей (5–6 совпадений из 6), которые тоже оставили контакт и ищут то же (друзей или пару).
+// Все такие пары сразу — функция neighbourSheet() в редакторе (лист «Соседи»).
+const NEAR_MIN = 3;
+const MAX_NEAR_PER_10_MIN = 400;
+const NEIGHBOUR_SHEET = 'Соседи';
+const orientOf = (r) => String(r[PCOL.code - 1] || '').replace(/^'/, '');
+const contactOk = (r) => String(r[PCOL.contact - 1] || '').trim() !== '' && r[PCOL.notify - 1] === true;
+// Сколько ориентаций совпадает; «не хочу отвечать» (0) не совпадает ни с чем.
+function sameCount(a, b) {
+  let m = 0;
+  for (let i = 0; i < 6; i++) if (a[i] !== '0' && a[i] === b[i]) m++;
+  return m;
+}
+
+// Ориентации всех паспортов и есть ли контакт — без самих контактов. Кэш на минуту.
+function passportOrients() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('porients');
+  if (hit) return JSON.parse(hit);
+  const sheet = getPassportSheet();
+  const last = sheet.getLastRow();
+  const out = [];
+  if (last > 1) {
+    sheet.getRange(2, 1, last - 1, PCOL.notify).getValues().forEach((r) => {
+      const o = orientOf(r);
+      if (/^[0-9]{6}$/.test(o)) out.push([o, contactOk(r) ? 1 : 0]);
+    });
+  }
+  cache.put('porients', JSON.stringify(out), 60);
+  return out;
+}
+
+function nearStats(q, self, selfIntro) {
+  q = String(q || '');
+  const base = { near: true, v: PASSPORT_API, min: NEAR_MIN };
+  if (!/^[0-9]{6}$/.test(q) || !q.split('').every((d, i) => ORIENTATIONS[i][1][d])) return Object.assign(base, { error: 'invalid' });
+  const cache = CacheService.getScriptCache();
+  const recent = Number(cache.get('nearq') || 0);
+  if (recent >= MAX_NEAR_PER_10_MIN) return Object.assign(base, { error: 'busy' });
+  cache.put('nearq', String(recent + 1), 600);
+  const rows = passportOrients();
+  const n = { same: 0, one: 0, two: 0, introSame: 0, introOne: 0 };
+  rows.forEach(([o, intro]) => {
+    const m = sameCount(q, o);
+    if (m === 6) { n.same++; if (intro) n.introSame++; }
+    else if (m === 5) { n.one++; if (intro) n.introOne++; }
+    else if (m === 4) n.two++;
+  });
+  if (self) n.same = Math.max(0, n.same - 1);
+  if (self && selfIntro) n.introSame = Math.max(0, n.introSame - 1);
+  const shown = (x) => (x >= NEAR_MIN ? x : null);
+  return Object.assign(base, {
+    count: rows.length, same: shown(n.same), one: shown(n.one), two: shown(n.two),
+    introSame: shown(n.introSame), introOne: shown(n.introOne),
+  });
+}
+
+// Что подходит обоим: друзья, пара (если каждый ищет пол другого) или «цель не указана».
+function seeking(r) {
+  const g = String(r[PCOL.goal - 1] || '');
+  const seek = { 'женщину': 'f', 'мужчину': 'm', 'не важно': 'any' }[r[PCOL.seek - 1]] || '';
+  return { r: g.indexOf('отношения') >= 0, f: g.indexOf('друзей') >= 0, sex: SEX_CODE[r[PCOL.sex - 1]] || '', seek };
+}
+function meet(x, y) {
+  const a = seeking(x);
+  const b = seeking(y);
+  if ((!a.r && !a.f) || (!b.r && !b.f)) return 'цель не указана — спросите';
+  // true — подходит, false — нет, null — кто-то не указал пол или кого ищет.
+  const fits = (p, q) => (p.seek === 'any' ? true : p.seek && q.sex ? p.seek === q.sex : null);
+  const both = [];
+  if (a.f && b.f) both.push('друзья');
+  if (a.r && b.r) {
+    const f1 = fits(a, b);
+    const f2 = fits(b, a);
+    if (f1 !== false && f2 !== false) both.push(f1 && f2 ? 'пара' : 'пара — уточните, кого ищут');
+  }
+  return both.join(', ');
+}
+
+// Соседи с контактом для строки row: 5–6 совпадений из 6 и общая цель. Самые близкие — первыми.
+function introNeighbours(row) {
+  const sheet = getPassportSheet();
+  const last = sheet.getLastRow();
+  if (last < 3) return [];
+  const rows = sheet.getRange(2, 1, last - 1, PCOL.notify).getValues();
+  const me = rows[row - 2];
+  if (!me || !contactOk(me)) return [];
+  const out = [];
+  rows.forEach((r, i) => {
+    if (i === row - 2 || !contactOk(r)) return;
+    const m = sameCount(orientOf(me), orientOf(r));
+    if (m < 5) return;
+    const why = meet(me, r);
+    if (why) out.push({ row: i + 2, m, why });
+  });
+  return out.sort((a, b) => b.m - a.m || a.row - b.row).slice(0, 8);
+}
+
+// Запустить из редактора: лист «Соседи» — все пары соседей, которые оставили контакт.
+function neighbourSheet() {
+  const sheet = getPassportSheet();
+  const last = sheet.getLastRow();
+  const rows = last > 1 ? sheet.getRange(2, 1, last - 1, PCOL.notify).getValues() : [];
+  const pairs = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (!contactOk(rows[i])) continue;
+    for (let j = i + 1; j < rows.length; j++) {
+      if (!contactOk(rows[j])) continue;
+      const m = sameCount(orientOf(rows[i]), orientOf(rows[j]));
+      if (m < 5) continue;
+      const why = meet(rows[i], rows[j]);
+      if (why) pairs.push([i + 2, j + 2, m + ' из 6', why]);
+    }
+  }
+  pairs.sort((a, b) => b[2].localeCompare(a[2]) || a[0] - b[0]);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const out = ss.getSheetByName(NEIGHBOUR_SHEET) || ss.insertSheet(NEIGHBOUR_SHEET);
+  out.clear();
+  out.appendRow(['Строка паспорта', 'Строка паспорта', 'Совпадает ориентаций', 'Что подходит обоим']);
+  out.setFrozenRows(1);
+  out.getRange(1, 1, 1, 4).setFontWeight('bold');
+  if (pairs.length) out.getRange(2, 1, pairs.length, 4).setValues(pairs);
+  return pairs.length;
 }
 
 // ── Открытые уроки любви ────────────────────────────
