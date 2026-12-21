@@ -1117,7 +1117,8 @@ export function init() {
         ${ORIENTATIONS.map((o, i) => `<li>${o.name}: <b>${orient[i] > 0 && optionOf(i, orient[i]) ? esc(optionOf(i, orient[i])[2]) : '—'}</b>${also[i] > 0 && optionOf(i, also[i]) ? `<small> · тоже подходит: ${esc(optionOf(i, also[i])[2])}</small>` : ''}</li>`).join('')}</ul></div>
       ${finalNote ? `<p class="pp__msg" data-state="${finalNote.state}">${esc(finalNote.text)}</p>` : ''}
       <div class="pp__nav">${own() ? '<button type="button" class="btn btn--line" data-edit>Изменить ответы</button>' : ''}<button type="button" class="btn btn--line" data-again>Пройти заново</button>
-        <a class="btn btn--shine" href="#match">${invite ? 'Смотреть совместимость ↓' : 'Проверить совместимость ↓'}</a></div>
+        <a class="btn btn--shine" href="#match">${invite ? 'Смотреть совместимость ↓' : 'Проверить совместимость ↓'}</a>
+        <a class="btn btn--line" href="${document.body.dataset.page ? '/future/' : '#future'}">Мой город в 2126 →</a></div>
     </div>`;
     finalNote = null;
     const ed = card.querySelector('[data-edit]');

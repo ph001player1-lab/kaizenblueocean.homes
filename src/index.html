@@ -95,6 +95,7 @@
           <a id="more-kaizen" href="#love" hidden>В дверь «Любовь» →</a>
           <a id="more-blue" href="#money" hidden>В дверь «Деньги» →</a>
           <a id="why" href="#kbo" hidden>Почему Kaizen Blue Ocean ↓</a>
+          <a id="more-future" href="#future" hidden>Где вы будете жить на здоровой планете →</a>
         </p>
       </div>
     </div>
@@ -132,6 +133,7 @@
         <a class="btn btn--shine" href="#film">Смотреть фильм</a>
         <a class="btn btn--line" href="#passport">Заполнить паспорт</a>
         <a class="btn btn--line" href="#match">Проверить совместимость</a>
+        <a class="btn btn--line" href="#future">Мой город в 2126</a>
       </div>
       <a class="back" href="#doors">← К выбору дверей</a>
     </div>
@@ -298,6 +300,111 @@
         <span class="epic__arr" aria-hidden="true">→</span>
       </a>
       <p class="gate__note">Market Game — ИИ-автоматизация для бизнеса. Сайт откроется в новой вкладке.</p>
+    </div>
+  </section>
+</div>
+<!-- ═══════════════════ ЖИТЕЛЬ БУДУЩЕГО ═══════════════════ -->
+<!-- Логика — future.js, модель — vendor/pluribus.js, готовый мир — assets/future/world.bin. -->
+<div class="view" data-view="future" hidden>
+  <section class="fut" id="future" aria-labelledby="fut-title" data-future>
+    <canvas class="fut__canvas" id="fut-planet" aria-hidden="true"></canvas>
+    <div class="fut__pins" aria-hidden="true"></div>
+    <div class="fut__art">
+      <div class="fut__slot" id="fut-slot"></div>
+      <p class="nogl">Здесь вращается Земля с городами будущего. Ваш браузер не показывает 3D-графику, но расчёт и карточка работают.</p>
+      <p class="fut__hint">Потяните планету, чтобы покрутить</p>
+    </div>
+    <div class="fut__copy">
+      <p class="eyebrow">Житель будущего · 2126</p>
+      <h1 id="fut-title">Найдите свой город в&nbsp;2126&nbsp;году</h1>
+      <p class="lead">45&nbsp;360 вариантов жизни. У каждого города свои законы, а&nbsp;двери открываются наружу. Где будете жить вы и&nbsp;сколько вам это стоит?</p>
+      <div class="era" role="group" aria-label="Время">
+        <button type="button" class="era__btn" data-era="today" aria-pressed="false"><b>Сегодня</b><small><span data-fig="today.places">200</span> государств</small></button>
+        <button type="button" class="era__btn" data-era="utopia" aria-pressed="true"><b>2126</b><small><span data-fig="utopia.places">30 987</span> городов</small></button>
+      </div>
+      <div class="card" data-card aria-live="polite">
+        <p class="card__wait">Считаем ваш город…</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="orient" id="orient" aria-labelledby="orient-title">
+    <div class="orient__in">
+      <div class="orient__head">
+        <p class="eyebrow">Ваши ответы</p>
+        <h2 id="orient-title">Шесть ориентаций</h2>
+        <p class="orient__src" data-src></p>
+      </div>
+      <div class="orient__grid" data-orient></div>
+      <p class="note">Ответы остаются на этом устройстве. Полный когнитивный паспорт&nbsp;— 48&nbsp;вопросов о&nbsp;том, как вы устроены,&nbsp;— <a href="#passport">на&nbsp;странице «Любовь»</a>.</p>
+    </div>
+  </section>
+
+  <section class="share" id="share" aria-labelledby="share-title">
+    <div class="share__in">
+      <div class="share__copy">
+        <p class="eyebrow">Поделиться</p>
+        <h2 id="share-title">Карточка жителя будущего</h2>
+        <p class="share__lead">Отправьте друзьям: по ссылке они увидят ваш город на&nbsp;планете, найдут свой и&nbsp;узнают, по&nbsp;скольким ориентациям вы совпадаете.</p>
+        <label class="pp__field" for="fut-name"><span>Как вас подписать <small>— необязательно</small></span>
+          <input type="text" id="fut-name" maxlength="24" autocomplete="given-name" placeholder="Например, Аня"></label>
+        <div class="share__btns">
+          <button type="button" class="btn btn--shine" data-share>Поделиться</button>
+          <button type="button" class="btn btn--line" data-download>Скачать картинку</button>
+          <button type="button" class="btn btn--line" data-copy>Скопировать ссылку</button>
+        </div>
+        <p class="share__msg" data-share-msg aria-live="polite"></p>
+        <p class="share__privacy">Имя и&nbsp;шесть ориентаций попадут только в&nbsp;ссылку и&nbsp;картинку, которые вы отправите сами. На&nbsp;сайт и&nbsp;в&nbsp;таблицу ничего не&nbsp;уходит.</p>
+      </div>
+      <canvas class="share__card" width="1200" height="630" data-card-canvas role="img" aria-label="Карточка жителя будущего"></canvas>
+    </div>
+  </section>
+
+  <section class="plur" id="pluribus" aria-labelledby="plur-title">
+    <div class="plur__in">
+      <p class="eyebrow">Как это устроено</p>
+      <h2 id="plur-title">Pluribus: 45&nbsp;360 способов жить и&nbsp;одно правило&nbsp;— выход всегда открыт</h2>
+      <p class="plur__lead">Шесть ориентаций из&nbsp;фильма и&nbsp;паспорта дают 45&nbsp;360 сочетаний. Модель Pluribus селит 8,2&nbsp;миллиарда человек по&nbsp;городам и&nbsp;считает, какая доля их&nbsp;дня проходит по&nbsp;коду DCL&nbsp;111: хочу, согласен, можно.</p>
+      <p class="mult" aria-label="5 климатов × 4 модели отношений × 6 укладов × 7 порядков × 6 способов зарабатывать × 9 мировоззрений = 45 360">
+        <span><b>5</b>климатов</span><i>×</i><span><b>4</b>модели отношений</span><i>×</i><span><b>6</b>укладов</span><i>×</i><span><b>7</b>порядков</span><i>×</i><span><b>6</b>способов зарабатывать</span><i>×</i><span><b>9</b>мировоззрений</span><i>=</i><span class="mult__sum"><b>45&nbsp;360</b>вариантов</span>
+      </p>
+      <ol class="rules">
+        <li><b>Город&nbsp;— это его законы</b><span>Шесть ориентаций закреплены как нормы в&nbsp;правилах города. Кто не&nbsp;согласен, того не&nbsp;наказывают: он&nbsp;уезжает туда, где законы его.</span></li>
+        <li><b>Двери открываются наружу</b><span>Выйти можно в&nbsp;любой момент, без паспорта и&nbsp;визы. Войти&nbsp;— по&nbsp;правилам того города, куда идёте.</span></li>
+        <li><b>Город живёт от&nbsp;<span data-fig="params.minUtopia">5&nbsp;000</span> жителей</b><span>Если вас меньше, вы&nbsp;переезжаете в&nbsp;самый похожий живой город и&nbsp;уступаете ему в&nbsp;одной-двух ориентациях.</span></li>
+        <li><b>Работают роботы</b><span>Базовое бесплатно. Работа ради денег занимает <span data-fig="params.needUtopia">5%</span> дела вместо <span data-fig="params.needToday">60%</span> сегодня.</span></li>
+      </ol>
+
+      <h3>Сегодня и&nbsp;в&nbsp;2126</h3>
+      <div class="vs" data-vs>
+        <div class="vs__row"><p>Жизнь по&nbsp;любви&nbsp;— доля дня, где хочу, согласен и&nbsp;можно</p>
+          <div class="vs__bar vs__bar--today"><i style="width:51%" data-w="today.k111"></i><b data-fig="today.k111">51%</b><small>сегодня</small></div>
+          <div class="vs__bar vs__bar--utopia"><i style="width:89%" data-w="utopia.k111"></i><b data-fig="utopia.k111">89%</b><small>2126</small></div></div>
+        <div class="vs__row"><p>Законы совпадают с&nbsp;человеком по&nbsp;всем шести ориентациям</p>
+          <div class="vs__bar vs__bar--today"><i style="width:1.3%" data-w="today.all6"></i><b data-fig="today.all6">1,3%</b><small>сегодня</small></div>
+          <div class="vs__bar vs__bar--utopia"><i style="width:99.7%" data-w="utopia.all6"></i><b data-fig="utopia.all6">99,7%</b><small>2126</small></div></div>
+      </div>
+      <p class="plur__half">В&nbsp;2126 половина людей живёт в&nbsp;<b data-fig="utopia.halfIn">921</b> самом большом городе, остальные&nbsp;— в&nbsp;тысячах маленьких. Свой город есть даже у&nbsp;редких сочетаний.</p>
+
+      <h3>Чем платит каждый</h3>
+      <ul class="parts" data-parts-legend>
+        <li><i class="pc0"></i><span><b>111&nbsp;— хочу, согласен, можно.</b> Жизнь по&nbsp;любви.</span></li>
+        <li><i class="pc1"></i><span><b>Закон против «хочу».</b> Закон города или страны требует не&nbsp;того, что вы&nbsp;выбрали.</span></li>
+        <li><i class="pc2"></i><span><b>Трение с&nbsp;соседями.</b> Рядом живут люди с&nbsp;другими привычками.</span></li>
+        <li><i class="pc3"></i><span><b>Не&nbsp;тот климат.</b> Живёте не&nbsp;там, где хотели бы.</span></li>
+        <li><i class="pc4"></i><span><b>Работа ради денег.</b> Без желания, чтобы прожить.</span></li>
+        <li><i class="pc5"></i><span><b>Неустранимое.</b> Внутренние конфликты и&nbsp;невзаимные желания: их не&nbsp;снимает никакое устройство мира.</span></li>
+      </ul>
+
+      <p class="plur__caveat">Это модель, а&nbsp;не&nbsp;прогноз. Доли людей по&nbsp;ориентациям пока&nbsp;— допущения автора: чем больше людей заполнит паспорт, тем точнее станет карта. Где на&nbsp;планете стоит город&nbsp;— условно: широта по&nbsp;климату, а&nbsp;по&nbsp;долготе рядом стоят похожие города. Основа&nbsp;— глава&nbsp;48 книги <a href="https://raw.githubusercontent.com/ph001player1-lab/kaizenblueocean.homes/claude/zealous-dirac-yrij3p/materials/potok-lyubvi.pdf" target="_blank" rel="noopener">«Поток любви»</a> и&nbsp;повесть «Время по&nbsp;любви».</p>
+
+      <h3>Что дальше</h3>
+      <ol class="next">
+        <li><b>Своя цивилизация.</b> Рычажки: один закон для всех, строгость, выход, базовый доход, Земля или Марс&nbsp;— и&nbsp;сравнение двух миров.</li>
+        <li><b>Соседи.</b> Сколько людей с&nbsp;паспортом живёт в&nbsp;вашем городе и&nbsp;рядом. Знакомство&nbsp;— только если хотят оба.</li>
+        <li><b>Дорога отсюда.</b> Что можно сделать уже сейчас: базовый доход, свободный выход, правила вместо законов.</li>
+      </ol>
+      <a class="back" href="#doors">← К выбору дверей</a>
     </div>
   </section>
 </div>

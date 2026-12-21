@@ -191,6 +191,8 @@ export class Planet {
     this.tween = { k: null, b: null };
     this.residual = 1;
     this.running = false;
+    this.autoSpin = true;   // страница «Житель будущего» крутит планету сама
+    this.onFrame = null;    // её же: вызывается каждый кадр перед отрисовкой
     this.clock = new THREE.Clock();
     this.time = 0;
 
@@ -356,7 +358,7 @@ export class Planet {
     this.residual += (goal - this.residual) * Math.min(1, dt * rate * 3);
     this.apply();
     if (!this.reducedMotion) {
-      this.spin.rotation.y += dt * 0.035;
+      if (this.autoSpin) this.spin.rotation.y += dt * 0.035;
       this.cloudUniforms.uShift.value = (this.cloudUniforms.uShift.value + dt * 0.0012) % 1;
     }
     this.time += dt;
@@ -369,7 +371,9 @@ export class Planet {
     this.clock.getDelta();
     const loop = () => {
       if (!this.running) return;
-      this.step(Math.min(0.1, this.clock.getDelta()));
+      const dt = Math.min(0.1, this.clock.getDelta());
+      this.step(dt);
+      if (this.onFrame) this.onFrame(dt);
       this.renderer.render(this.scene, this.camera);
       this.raf = requestAnimationFrame(loop);
     };

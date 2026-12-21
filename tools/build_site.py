@@ -5,7 +5,7 @@ src/index.html — один файл на все страницы: так его
 как прототип. Здесь из него получаются отдельные страницы, у каждой свой адрес.
 Сайт пока только на русском:
 
-  /            /love/            /money/
+  /            /love/            /money/            /future/
 
 Плюс книги в /files/, 404, sitemap.xml, robots.txt, llms.txt и CNAME.
 Шрифты и Three.js лежат на самом сайте. Внешний запрос один — когнитивный
@@ -33,7 +33,7 @@ OUT = ROOT / '_site'
 DOMAIN = 'kaizenblueocean.homes'
 SITE = f'https://{DOMAIN}'
 
-PAGES = {'home': '', 'love': 'love/', 'money': 'money/'}
+PAGES = {'home': '', 'love': 'love/', 'money': 'money/', 'future': 'future/'}
 FILM = SRC / 'assets' / 'film' / 'inzheneriya-otnosheniy.mp4'
 FILM_VTT = FILM.with_suffix('.ru.vtt')
 
@@ -75,6 +75,9 @@ META = {
     'money': ('Деньги: бизнес, который работает сам — Kaizen Blue Ocean',
               'В ближайшие 5–10 лет работу линейных сотрудников возьмёт на себя ИИ, а деньгами будут заниматься '
               'предприниматели. Хотите быть среди них — начните с ИИ-автоматизации на marketgame.biz.'),
+    'future': ('Житель будущего: ваш город в 2126 году — Kaizen Blue Ocean',
+               '45 360 вариантов жизни, у каждого города свои законы, а выйти можно в любой момент. Найдите свой город '
+               'на планете по шести ориентациям, посмотрите, сколько вам стоит жизнь сегодня и в 2126 году, и поделитесь карточкой.'),
 }
 
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
@@ -333,6 +336,10 @@ value instead of fighting over the same customers, today mainly through AI autom
   six orientations; anonymous, collected for a future AI matchmaker. A compatibility check: send a partner or friend
   an invite link with your code and compare passports on an overlaid radar chart (as a couple or as friends; the
   comparison runs in the browser). Two free books.
+- [Resident of the future]({SITE}/future/): the Pluribus model. Six orientations give 45,360 ways to live; in 2126 each
+  city has its own six laws and everyone may leave at any moment. Pick your orientations (or take them from the passport)
+  and see your city on the planet: how many of its laws match you and what share of your day runs on DCL 111 (want ·
+  agree · allowed), today versus 2126. A shareable card and link; nothing is sent to the server.
 - [Money]({SITE}/money/): the author's forecast that AI will replace line employees within 5–10 years and money will
   be made by entrepreneurs; a link to Market Game, AI automation for business, at https://marketgame.biz/
 
@@ -363,7 +370,7 @@ def main():
         path.write_text(render(source, page), encoding='utf-8')
     (OUT / '404.html').write_text(render(source, '404'), encoding='utf-8')
 
-    for name in ('styles.css', 'app.js', 'planet.js', 'passport.js'):
+    for name in ('styles.css', 'app.js', 'planet.js', 'passport.js', 'future.js'):
         shutil.copy2(SRC / name, OUT / name)
     shutil.copytree(SRC / 'vendor', OUT / 'vendor')
     shutil.copytree(SRC / 'assets', OUT / 'assets')

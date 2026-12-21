@@ -7,9 +7,10 @@
 // — собранный сайт (tools/build_site.py): у каждой страницы свой адрес.
 // На главной — две двери (распахиваются при входе), ниже планета: кнопки
 // «Любовь» и «Деньги» лечат её половины. На «Любви» — главы фильма
-// и когнитивный паспорт (passport.js).
+// и когнитивный паспорт (passport.js). Подстраница «Житель будущего»
+// (/future/, future.js) — ваш город в 2126 году на той же планете.
 
-const PAGES = ['love', 'money'];
+const PAGES = ['love', 'money', 'future'];
 
 // Что происходит на планете в каждом из четырёх состояний.
 // Код: первая цифра — «Любовь» (Kaizen), вторая — «Деньги» (Blue Ocean).
@@ -41,7 +42,10 @@ const STATES = {
 };
 
 const HEALTH = ['больна', 'наполовину здорова', 'выздоравливает'];
-const TITLES = { home: 'Kaizen Blue Ocean · Любовь или деньги?', love: 'Любовь · Kaizen Blue Ocean', money: 'Деньги · Kaizen Blue Ocean' };
+const TITLES = {
+  home: 'Kaizen Blue Ocean · Любовь или деньги?', love: 'Любовь · Kaizen Blue Ocean', money: 'Деньги · Kaizen Blue Ocean',
+  future: 'Житель будущего · Kaizen Blue Ocean',
+};
 
 // Ореол атмосферы чуть шире диска: он не должен упираться в текст и в края экрана.
 const HALO = 1.12;
@@ -78,6 +82,7 @@ let homeY = 0;
 let planet = null;
 let heroSeen = true;
 let swapTimer = 0;
+let futureLoaded = false;
 
 // ── планета, подсказка, шкала и объяснение ───────────
 function renderState(animate = true) {
@@ -112,6 +117,7 @@ function renderState(animate = true) {
     $('#more-kaizen').hidden = code !== '10';
     $('#more-blue').hidden = code !== '01';
     $('#why').hidden = code !== '11';
+    $('#more-future').hidden = code !== '11';
     explain.dataset.state = code;
     explain.classList.remove('explain--swap');
   };
@@ -248,6 +254,7 @@ function go(id, { first = false } = {}) {
   document.title = TITLES[view];
   layout();
   run();
+  initFuture();
   if (first) return;
 
   const target = id && id !== 'top' && !PAGES.includes(id) ? document.getElementById(id) : null;
@@ -308,6 +315,14 @@ if (hero) {
   if (routed) initPlanet(); else lazyPlanet();
 }
 initFilm();
+
+// Житель будущего: планета с городами и карточка (future.js) — только на своей странице.
+function initFuture() {
+  if (futureLoaded || view !== 'future' || !$('[data-future]')) return;
+  futureLoaded = true;
+  import('./future.js').then((mod) => mod.init()).catch((e) => console.error('«Житель будущего» не загрузился', e));
+}
+initFuture();
 
 // Когнитивный паспорт: анкета, личный результат и счётчик базы.
 if ($('[data-passport]')) {
