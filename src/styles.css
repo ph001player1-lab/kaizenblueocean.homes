@@ -1201,3 +1201,87 @@ p { margin: 0; }
 .nbr__intro.is-ok { border-left-color: var(--love); color: var(--paper); }
 .nbr__intro.is-ok::before { content: '✓ '; color: var(--love); }
 @media (max-width: 640px) { .nbr__figs { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── «Дорога отсюда»: лестница шагов от сегодняшнего мира к свободным городам (road.js) ── */
+.way { padding: clamp(56px, 8vw, 104px) var(--gutter); background: var(--ink); border-top: 1px solid var(--line); }
+.way__in { max-width: 74rem; margin: 0 auto; display: grid; gap: 22px; }
+.way__head { display: grid; gap: 12px; }
+.way h2 { font-size: clamp(1.9rem, 3.6vw, 2.9rem); }
+.way h3 { font-size: clamp(1.4rem, 2.4vw, 1.8rem); }
+.way__lead { color: var(--muted); max-width: 64ch; }
+.way__fig {
+  --way-inc: #1fae99; --way-today: #e56a5c; --way-prev: rgba(255, 241, 210, 0.22);
+  display: grid; gap: 14px; padding: clamp(16px, 2.4vw, 24px); border-radius: 18px; background: var(--ink-3); border: 1px solid var(--line);
+}
+.way__key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--muted); }
+.way__key li { display: flex; align-items: center; gap: 7px; }
+.way__k { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
+.way__k--inc { background: var(--way-inc); }
+.way__k--prev { background: var(--way-prev); }
+.way__k--dot { width: 12px; height: 12px; border-radius: 50%; background: var(--paper); }
+.way__chart { position: relative; }
+.way__rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.way__row, .way__axis { display: grid; grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr) 4.2rem; gap: 12px; align-items: center; }
+.way__row { min-height: 42px; padding: 4px 6px; border-radius: 8px; outline: none; }
+.way__row:hover, .way__row:focus-visible { background: rgba(255, 241, 210, 0.05); }
+.way__row:focus-visible { box-shadow: 0 0 0 2px var(--gold-hi); }
+.way__lbl { display: flex; align-items: center; gap: 8px; font-size: 14.5px; line-height: 1.25; color: var(--paper); }
+.way__lbl em {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  font: 600 12px/1 var(--text); font-style: normal; color: var(--ink); background: var(--gold-hi);
+}
+.way__lbl em.way__zero { width: 12px; height: 12px; margin: 0 5px; background: var(--way-today); }
+.way__track { position: relative; height: 16px; }
+.way__track::before { content: ''; position: absolute; inset: 0; border-radius: 0 4px 4px 0; background: rgba(255, 241, 210, 0.04); }
+.way__prev, .way__inc { position: absolute; top: 0; bottom: 0; left: 0; }
+.way__prev { background: var(--way-prev); }
+.way__inc { border-radius: 0 4px 4px 0; background: var(--way-inc); box-shadow: -2px 0 0 0 var(--ink-3); }
+.way__row.is-today .way__inc { background: var(--way-today); box-shadow: none; }
+.way__dot {
+  position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: var(--paper); box-shadow: 0 0 0 2px var(--ink-3);
+}
+.way__val { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.way__val b { font-size: 15px; font-weight: 600; color: var(--paper); }
+.way__val small { font-size: 12.5px; color: var(--love); }
+.way__row.is-goal .way__val b { color: var(--love); }
+.way__axis { padding: 4px 6px 0; }
+.way__ticks { position: relative; height: 18px; }
+.way__ticks i { position: absolute; transform: translateX(-50%); font-style: normal; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+.way__ticks i:first-child { transform: none; }
+.way__ticks i:last-child { transform: translateX(-100%); }
+.way__tip {
+  position: absolute; left: clamp(6rem, 30%, 17rem); z-index: 3; display: grid; gap: 2px; min-width: 13rem; max-width: 20rem; padding: 10px 12px; pointer-events: none;
+  border-radius: 10px; background: rgba(4, 18, 23, 0.96); border: 1px solid var(--line-hi); font-size: 13px; color: var(--muted);
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
+}
+.way__tip b { font-weight: 600; color: var(--paper); }
+.way__table summary { cursor: pointer; font-size: 14px; color: var(--gold-hi); }
+.way__table table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.way__table th, .way__table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.way__table tbody th { text-align: left; font-weight: 400; color: var(--paper); }
+.way__table thead th { font-size: 12.5px; font-weight: 600; color: var(--dim); }
+.way__table thead th:first-child { text-align: left; }
+.way__you { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 241, 210, 0.04); color: var(--muted); font-size: 15px; }
+.way__you b { color: var(--paper); font-weight: 600; }
+.way__steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 14px; }
+.wstep { display: grid; gap: 10px; align-content: start; padding: 18px; border-radius: 16px; background: var(--ink-2); border: 1px solid var(--line); }
+.wstep h3 { font-size: 1.3rem; }
+.wstep p { margin: 0; font-size: 15px; color: var(--muted); }
+.wstep .wstep__n { font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold-hi); }
+.wstep--goal { border-color: rgba(108, 245, 223, 0.45); }
+.wstep--goal .wstep__n { color: var(--love); }
+.wstep__who span, .wstep__now span { color: var(--dim); }
+.wstep__act { display: flex; flex-wrap: wrap; gap: 8px; }
+.way__risk { display: grid; gap: 12px; }
+.way__risks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 10px 22px; }
+.way__risks li { display: grid; gap: 4px; align-content: start; padding-left: 14px; border-left: 2px solid var(--fever); font-size: 15px; color: var(--muted); }
+.way__risks b { color: var(--paper); font-weight: 600; }
+.way .back { justify-self: start; margin-top: 12px; }
+@media (max-width: 560px) {
+  .way__fig { padding: 12px; }
+  .way__row, .way__axis { grid-template-columns: minmax(0, 1fr) 3.4rem; gap: 4px 10px; }
+  .way__lbl { grid-column: 1 / -1; }
+  .way__axis > span:first-child { display: none; }
+  .way__tip { left: 6px; right: 6px; max-width: none; }
+}

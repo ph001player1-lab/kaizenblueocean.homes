@@ -471,3 +471,33 @@ export function civilization(civ, { people = [], params = {}, full = false } = {
     ...(full ? { perF: Float32Array.from(r.perF), cityOf: r.cityOf ? Uint16Array.from(r.cityOf) : null } : {}),
   };
 }
+
+// Дорога отсюда: шаги от сегодняшнего мира к свободным городам, каждый — поверх предыдущих.
+// Правила вместо законов — законы вдвое мягче; свободнее переезд — уехать может 20%, а не 3,6%;
+// в свободных городах строгость уже не важна (закон — ваш собственный выбор), там она как в модели.
+export const ROAD = [
+  { id: 'today', exit: 'today', economy: 'work', strict: 1 },
+  { id: 'rules', exit: 'today', economy: 'work', strict: 0.5 },
+  { id: 'basic', exit: 'today', economy: 'basic', strict: 0.5 },
+  { id: 'move', exit: 'today', economy: 'basic', strict: 0.5, migration: 0.2 },
+  { id: 'robots', exit: 'today', economy: 'robots', strict: 0.5, migration: 0.2 },
+  { id: 'cities', exit: 'open', economy: 'robots', strict: 1 },
+];
+export function roadStep(step, params = {}, opts = {}) {
+  const p = step.migration != null ? { ...params, migration: step.migration } : params;
+  return civilization({ laws: [-1, -1, -1, -1, -1, -1], exit: step.exit, economy: step.economy, strict: step.strict, world: 'earth' }, { ...opts, params: p });
+}
+export function road(params = {}) {
+  return ROAD.map((s) => {
+    const r = roadStep(s, params);
+    return { id: s.id, k111: r.k111, world: r.world, all6: r.all6, places: r.places };
+  });
+}
+// Рамка шага «сегодня-подобного» мира для расчёта одного человека (personToday): ctx со своей
+// строгостью, kappa и migration. Состав стран (comp) от шага не зависит — можно взять готовый.
+export function roadFrame(step, states, { params = {}, comp = null } = {}) {
+  const base = { ...DEFAULTS, ...params };
+  const ctx = prepare({ ...params, strict: base.strict.map((x) => Math.min(1, x * step.strict)) });
+  const fr = todayFrame(ctx, states, { comp });
+  return { ctx, fr, kappa: ctx.P[ECONOMY[step.economy]], migration: step.migration ?? ctx.P.migration };
+}

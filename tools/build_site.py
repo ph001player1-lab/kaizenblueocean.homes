@@ -344,6 +344,9 @@ value instead of fighting over the same customers, today mainly through AI autom
   work/basic income/robots, strictness, Earth or Mars), recomputed in the browser, with who pays for each law.
   "Neighbours": how many passport holders share all six orientations with you (same city), five or four; counts
   only, never below three; introductions only through the author and only if both people want it.
+  "The road from here": the steps from today's world to free cities, each on top of the previous ones (rules instead
+  of laws, basic income, easier moving, machine dividends, free cities), with how much each step adds for the world
+  and for you, what already exists today, and where the road can break.
 - [Money]({SITE}/money/): the author's forecast that AI will replace line employees within 5–10 years and money will
   be made by entrepreneurs; a link to Market Game, AI automation for business, at https://marketgame.biz/
 
@@ -374,7 +377,7 @@ def main():
         path.write_text(render(source, page), encoding='utf-8')
     (OUT / '404.html').write_text(render(source, '404'), encoding='utf-8')
 
-    for name in ('styles.css', 'app.js', 'planet.js', 'passport.js', 'future.js', 'civ.js', 'civ-worker.js', 'neighbours.js'):
+    for name in ('styles.css', 'app.js', 'planet.js', 'passport.js', 'future.js', 'civ.js', 'civ-worker.js', 'neighbours.js', 'road.js'):
         shutil.copy2(SRC / name, OUT / name)
     shutil.copytree(SRC / 'vendor', OUT / 'vendor')
     shutil.copytree(SRC / 'assets', OUT / 'assets')

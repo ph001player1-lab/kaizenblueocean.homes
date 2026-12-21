@@ -140,6 +140,7 @@ export async function init() {
   const res = { me: null, friend: null };
   let civ = null;   // «Своя цивилизация», когда загрузится
   let nbr = null;   // «Соседи», когда загрузятся
+  let road = null;  // «Дорога отсюда», когда загрузится
   const recompute = () => {
     res.me = st.me ? person(st.me.pick) : null;
     res.friend = st.friend ? person(st.friend.pick) : null;
@@ -582,6 +583,7 @@ export async function init() {
     recompute();
     if (civ) civ.refresh();
     if (nbr) nbr.refresh();
+    if (road) road.refresh();
     st.moved = false;
     placeMarks();
     renderCard();
@@ -729,6 +731,23 @@ export async function init() {
     import('./neighbours.js').then((mod) => {
       nbr = mod.init({ root: nbrRoot, OPT, me: () => st.me });
     }).catch((e) => console.error('«Соседи» не загрузились', e));
+  }
+
+  // ── дорога отсюда: шаги от сегодняшнего мира к свободным городам (road.js) ──
+  const roadRoot = $('[data-road]');
+  if (roadRoot && head.road) {
+    const startRoad = () => import('./road.js').then((mod) => {
+      road = mod.init({
+        root: roadRoot, head, states, comp: world.comp,
+        me: () => (res.me ? { p: res.me.p, u: res.me.u, source: st.me && st.me.source } : null),
+      });
+    }).catch((e) => console.error('«Дорога отсюда» не загрузилась', e));
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => {
+        if (es.some((e) => e.isIntersecting)) { io.disconnect(); startRoad(); }
+      }, { rootMargin: '600px 0px' });
+      io.observe(roadRoot);
+    } else startRoad();
   }
 
   // ── своя цивилизация: рычажки и сравнение двух миров (civ.js) ──
